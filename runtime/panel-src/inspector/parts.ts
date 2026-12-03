@@ -34,7 +34,7 @@ export type Part = {
   tokens: string[];
   content?: string[]; // keys in the words file, if the project has one
   files: string[]; // where it lives, for people (may carry notes in brackets)
-  edit: string[]; // files a change to this part sends to Claude, picked by default
+  edit: string[]; // files a change to this part sends to Codex, picked by default
   note?: string;
   outline?: boolean; // false: listed but never outlined (full-screen or intro-only layers, objects inside a canvas)
   at?: number; // where it shows on a scroll story: scroll progress 0–1, or px; picking it scrolls there
@@ -48,7 +48,7 @@ export type DesignMap = {
   version: 1;
   name: string;
   source?: { prompt?: string | null; template?: string | null; kind?: "prompt+code" | "code" | "prompt" };
-  facts: string[]; // short lines about where things live; they go into every request to Claude
+  facts: string[]; // short lines about where things live; they go into every request to Codex
   tokensFile?: string | null;
   content?: { file: string; labels?: Record<string, string> } | null;
   extraFiles: string[];
@@ -83,7 +83,7 @@ const siteOf = (map: DesignMap): Part => ({
   // A Vite project's source folder; for a site with no build step, the files its parts live in
   files: map.parts.some((p) => p.edit.some((f) => /\.html?$/.test(f) && !f.startsWith("src/"))) ? [...new Set(map.parts.flatMap((p) => p.edit))] : ["src/", "index.html", "package.json"],
   edit: [],
-  note: "Changes here run as a whole-project change: Claude Code reads what it needs, can add packages and files, and can change several parts at once.",
+  note: "Changes here run as a whole-project change: Codex reads what it needs, can add packages and files, and can change several parts at once.",
   outline: false,
 });
 

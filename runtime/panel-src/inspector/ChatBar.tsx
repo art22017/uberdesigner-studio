@@ -6,7 +6,6 @@ import { useClaudeStatus } from "./claudeStatus";
 import { ClaudeConnection } from "./ClaudeConnection";
 import { active, k, type ContextItem, type Job, type Jobs } from "./jobs";
 import { pageFacts,
-  BUDGETS,
   BYTES_PER_TOKEN,
   CODE_FILE,
   EFFORTS,
@@ -44,8 +43,7 @@ type Props = {
 };
 
 const MAX_ROWS = 6;
-// The Whole site run's limit, by size rather than price (Claude Code caps a run by spend: these are those caps)
-const BUDGET_LABELS: Record<number, string> = { 0.5: "Small limit", 1: "Medium limit", 2: "Large limit", 5: "Very large limit" };
+// The Whole site run's limit, by size rather than price (Codex caps a run by spend: these are those caps)
 
 const ASK_NAME = 24; // letters of a layer's name the box's question has room for on one line
 
@@ -194,17 +192,11 @@ export function ChatBar({ part, jobs, settings, onSettings, manual, onManual, re
                   ))}
                 </div>
               )}
-              {preview && !manual && (
-                <span className={styles.eta}>Usually about {Math.max(5, Math.round(preview.eta.seconds / 5) * 5)} s ({preview.eta.basis})</span>
-              )}
             </div>
           )}
           {claude.ready && siteWide && (
             <p className={styles.hintBox}>
-              Claude Code works through the project like it would in a terminal: it reads what it needs, edits files, can run{" "}
-              <code>pnpm add</code> and checks types. Each step reads its instructions and the files again, so in our tests an
-              everyday change cost about 60k tokens (weighted the way usage is priced) and a big one (a 3D scene) far more.
-              It stops at the limit you pick. Pick a layer instead when the change fits in one part: about 6× fewer tokens.
+              Codex can read and edit project files and run commands within its configured sandbox. There is no spending limit in this editor; review the resulting changes in History.
             </p>
           )}
         </div>
@@ -237,7 +229,7 @@ export function ChatBar({ part, jobs, settings, onSettings, manual, onManual, re
             rows={1}
             value={request}
             disabled={!claude.ready}
-            placeholder={claude.ready ? placeholder : "Connect Claude Code to ask for changes"}
+            placeholder={claude.ready ? placeholder : "Connect Codex to ask for changes"}
             onChange={(ev) => setRequest(ev.target.value)}
             onKeyDown={(ev) => {
               if (ev.key === "Enter" && !ev.shiftKey && !ev.nativeEvent.isComposing) {
@@ -266,15 +258,7 @@ export function ChatBar({ part, jobs, settings, onSettings, manual, onManual, re
               </option>
             ))}
           </select>
-          {siteWide ? (
-            <select value={settings.budget} onChange={(ev) => onSettings({ ...settings, budget: +ev.target.value })} aria-label="Budget">
-              {BUDGETS.map((b) => (
-                <option key={b} value={b}>
-                  {BUDGET_LABELS[b] ?? "No limit"}
-                </option>
-              ))}
-            </select>
-          ) : (
+          {!siteWide && (
             <button
               type="button"
               className={e.cost}
@@ -283,7 +267,7 @@ export function ChatBar({ part, jobs, settings, onSettings, manual, onManual, re
               title={details ? "Hide what it sends" : "What it sends: the files picked for this change"}
             >
               {unkept && preview && !manual ? "up to " : "≈ "}
-              {k(estimate)} tokens{preview && !manual ? ` ~${Math.max(5, Math.round(preview.eta.seconds / 5) * 5)} s` : ""}
+              {k(estimate)} estimated context tokens (excludes Codex overhead)
             </button>
           )}
           {siteWide && claude.ready && (

@@ -65,7 +65,7 @@ const port = await new Promise((ok) => {
 });
 const server = spawn(process.execPath, [join(SITE, ".inspector", "tool", "server", "serve.ts"), "--port", String(port)], {
   cwd: SITE,
-  env: { ...process.env, CLAUDE_BIN: join(REPO, "tests", "sites", "fake-claude.mjs"), CAPTURE_DIR: CAPTURE },
+  env: { ...process.env, CODEX_BIN: join(REPO, "tests", "sites", "fake-claude.mjs"), CAPTURE_DIR: CAPTURE },
   stdio: ["ignore", "pipe", "pipe"],
 });
 // What the server printed and how it ended, shown when the test fails: a server that stops mid-test otherwise only

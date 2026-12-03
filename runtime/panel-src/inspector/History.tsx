@@ -25,7 +25,7 @@ type Entry = {
 
 const KIND: Record<Entry["kind"], string> = {
   start: "start",
-  change: "Claude",
+  change: "Codex",
   direct: "edit",
   pick: "pick",
   save: "saved",

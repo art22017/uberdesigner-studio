@@ -85,7 +85,7 @@ before(async () => {
 async function startServer() {
   server = spawn(process.execPath, [join(SITE, ".inspector", "tool", "server", "serve.ts"), "--port", String(port)], {
     cwd: SITE,
-    env: { ...process.env, CLAUDE_BIN: join(REPO, "tests", "sites", "fake-claude.mjs"), CAPTURE_DIR: CAPTURE, DESIGN_MAP_TOTALS_DIR: process.env.DESIGN_MAP_TOTALS_DIR ?? mkdtempSync(join(tmpdir(), "design-map-totals-")) },
+    env: { ...process.env, CODEX_BIN: join(REPO, "tests", "sites", "fake-claude.mjs"), CAPTURE_DIR: CAPTURE, DESIGN_MAP_TOTALS_DIR: process.env.DESIGN_MAP_TOTALS_DIR ?? mkdtempSync(join(tmpdir(), "design-map-totals-")) },
     stdio: ["ignore", "pipe", "pipe"],
   });
   // A server that stops by itself says how it ended and what it printed last: the tests after it otherwise only show
@@ -124,7 +124,7 @@ test("requests from elsewhere are refused and change nothing", async () => {
     await post("/__inspector/save", body, { origin: "https://evil.example" }),
     await post("/__inspector/save", body, { "sec-fetch-site": "cross-site" }),
     await post("/__inspector/save", body, { host: "evil.example" }), // a foreign name pointed at this computer
-    await post("/__inspector/run", { mode: "project", part: "Whole site", prompt: "", request: "do anything", model: "claude-opus-5-5", effort: "low" }, { origin: "https://evil.example" }),
+    await post("/__inspector/run", { mode: "project", part: "Whole site", prompt: "", request: "do anything", model: "default", effort: "low" }, { origin: "https://evil.example" }),
     await call("GET", "/__inspector/jobs", { headers: { "sec-fetch-site": "cross-site" } }),
     await call("GET", "/__inspector/events", { headers: { "sec-fetch-site": "cross-site" } }),
   ];
@@ -183,7 +183,7 @@ test("a value for a layer with no element is refused, not written as a dead rule
 
 const run = async (answer) => {
   writeFileSync(join(CAPTURE, "answer.json"), JSON.stringify(answer));
-  const started = await post("/__inspector/run", { mode: "part", part: "Hero", partId: "hero", prompt: "A hero.", request: "Make the greeting louder.", model: "claude-opus-5-5", effort: "low" });
+  const started = await post("/__inspector/run", { mode: "part", part: "Hero", partId: "hero", prompt: "A hero.", request: "Make the greeting louder.", model: "default", effort: "low" });
   assert.equal(started.status, 200, started.text);
   for (let i = 0; i < 100; i++) {
     await sleep(100);
@@ -194,7 +194,7 @@ const run = async (answer) => {
 };
 test("a change to a layer found by a selector tells Claude which element it is", async () => {
   writeFileSync(join(CAPTURE, "answer.json"), JSON.stringify({ summary: "Nothing to do.", edits: [], create: [] }));
-  const started = await post("/__inspector/run", { mode: "part", part: "Hero title", partId: "hero-title", prompt: "The headline.", request: "Make it bolder.", model: "claude-opus-5-5", effort: "low" });
+  const started = await post("/__inspector/run", { mode: "part", part: "Hero title", partId: "hero-title", prompt: "The headline.", request: "Make it bolder.", model: "default", effort: "low" });
   assert.equal(started.status, 200, started.text);
   for (let i = 0; i < 100 && !["done", "error"].includes((await call("GET", "/__inspector/jobs")).data.jobs.find((j) => j.id === started.data.job.id).state); i++) await sleep(100);
   const last = readdirSync(CAPTURE).filter((f) => f !== "answer.json").sort().at(-1);
@@ -288,7 +288,7 @@ test("words typed over the page are written with no card, and can be taken back 
   const jobsBefore = (await call("GET", "/__inspector/jobs")).data.jobs.length;
   const sent = captures();
   const h1 = page().match(/<h1>([^<]+)<\/h1>/)[1];
-  const edit = await post("/__inspector/text", { partId: "hero", changes: [{ from: h1, to: "Good morning" }], whole: { from: h1, to: "Good morning" }, model: "claude-opus-5-5", effort: "low" });
+  const edit = await post("/__inspector/text", { partId: "hero", changes: [{ from: h1, to: "Good morning" }], whole: { from: h1, to: "Good morning" }, model: "default", effort: "low" });
   assert.equal(edit.status, 200, edit.text);
   assert.equal(edit.data.direct, true);
   assert.match(page(), /<h1>Good morning<\/h1>/);
@@ -307,7 +307,7 @@ test("an edit that can't be written directly sends nothing to Claude until the p
   const jobsBefore = (await call("GET", "/__inspector/jobs")).data.jobs.length;
   const sent = captures();
   const was = page();
-  const body = { partId: "hero", changes: [{ from: "Words no file has", to: "Other words" }], whole: { from: "Words no file has", to: "Other words" }, model: "claude-opus-5-5", effort: "low" };
+  const body = { partId: "hero", changes: [{ from: "Words no file has", to: "Other words" }], whole: { from: "Words no file has", to: "Other words" }, model: "default", effort: "low" };
   const tried = await post("/__inspector/text", body);
   assert.equal(tried.status, 200, tried.text);
   assert.equal(tried.data.direct, false);
@@ -318,7 +318,7 @@ test("an edit that can't be written directly sends nothing to Claude until the p
   assert.equal((await call("GET", "/__inspector/jobs")).data.jobs.length, jobsBefore);
   assert.equal(page(), was);
   // a slider the same way: a setting the map doesn't list can't be written, and isn't sent
-  const param = await post("/__inspector/link", { partId: "hero", from: "#nowhere", to: "#somewhere", model: "claude-opus-5-5", effort: "low" });
+  const param = await post("/__inspector/link", { partId: "hero", from: "#nowhere", to: "#somewhere", model: "default", effort: "low" });
   assert.equal(param.data.direct, false);
   assert.equal(captures(), sent);
   // asked: now it is a Claude change, with a card
@@ -411,7 +411,7 @@ test("History has points to go back to: the start, each save, before going back,
   for (let i = 0; i < 11; i++) {
     const h1 = h1Of();
     const to = `Round ${i}`;
-    const edit = await post("/__inspector/text", { partId: "hero", changes: [{ from: h1, to }], whole: { from: h1, to }, model: "claude-opus-5-5", effort: "low" });
+    const edit = await post("/__inspector/text", { partId: "hero", changes: [{ from: h1, to }], whole: { from: h1, to }, model: "default", effort: "low" });
     assert.equal(edit.data.direct, true, edit.text);
   }
   const last = (await historyNow()).slice(0, 11);
@@ -427,7 +427,7 @@ test("after a restart, resolved cards are still listed, and the next change mark
   const head = (await historyNow())[0];
   assert.equal(head.point, undefined);
   const h1 = h1Of();
-  const edit = await post("/__inspector/text", { partId: "hero", changes: [{ from: h1, to: "A new day" }], whole: { from: h1, to: "A new day" }, model: "claude-opus-5-5", effort: "low" });
+  const edit = await post("/__inspector/text", { partId: "hero", changes: [{ from: h1, to: "A new day" }], whole: { from: h1, to: "A new day" }, model: "default", effort: "low" });
   assert.equal(edit.data.direct, true, edit.text);
   assert.equal((await historyNow()).find((e) => e.id === head.id).point, "Where the session started");
 });
@@ -481,7 +481,7 @@ test("an object found in the file for certain is tagged there, as a version in H
   assert.equal((page().match(/data-dm="pick-h1"/g) ?? []).length, 1);
   // and a change to it runs like a change to any layer, sending its own element
   writeFileSync(join(CAPTURE, "answer.json"), JSON.stringify({ summary: "Bolder.", edits: [], create: [] }));
-  const started = await post("/__inspector/run", { mode: "part", part: "Headline", partId: "pick-h1", prompt: "", request: "Make it bolder.", model: "claude-opus-5-5", effort: "low" });
+  const started = await post("/__inspector/run", { mode: "part", part: "Headline", partId: "pick-h1", prompt: "", request: "Make it bolder.", model: "default", effort: "low" });
   assert.equal(started.status, 200, started.text);
   await sleep(600);
   const request = readdirSync(CAPTURE).filter((f) => f !== "answer.json").map((f) => readFileSync(join(CAPTURE, f), "utf8")).pop();
@@ -494,7 +494,7 @@ test("a lock left behind by a server that was stopped mid-write doesn't block Hi
   writeFileSync(join(SITE, ".inspector", "git", "index.lock"), "");
   await startServer();
   const h1 = h1Of();
-  const edit = await post("/__inspector/text", { partId: "hero", changes: [{ from: h1, to: "Still writing" }], whole: { from: h1, to: "Still writing" }, model: "claude-opus-5-5", effort: "low" });
+  const edit = await post("/__inspector/text", { partId: "hero", changes: [{ from: h1, to: "Still writing" }], whole: { from: h1, to: "Still writing" }, model: "default", effort: "low" });
   assert.equal(edit.status, 200, edit.text);
   assert.equal(edit.data.direct, true, edit.text);
   assert.equal((await historyNow())[0].kind, "direct");

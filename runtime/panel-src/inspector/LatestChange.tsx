@@ -4,7 +4,7 @@ import { active, changedSomething, clock, fraction, k, leftLabel, stepLabel, use
 import { NO_EXTRAS, changesOf, startChange, tokensFor, useSizes, BYTES_PER_TOKEN, type Extras, type Settings } from "./change";
 import styles from "./Inspector.module.css";
 
-// The picked layer's latest change, in the right column: its progress, what Claude did, what it cost, and Reply /
+// The picked layer's latest change, in the right column: its progress, what Codex did, what it cost, and Reply /
 // Undo. A change that needs a package or another file lists it here with checkboxes, and "Allow and run" sends it
 // again as one call. The card for the same change says less and stays visible while you pick other layers.
 
@@ -107,7 +107,7 @@ export function LatestChange({ part, jobs, settings, manual, onManual, onReply, 
           {job.observed?.note && !job.undone && <p className={styles.note}>{job.observed.note}</p>}
           {job.needs && !job.files?.length && (
             <div className={styles.needs}>
-              <strong>To do this for the {part.label.toLowerCase()}, Claude needs:</strong>
+              <strong>To do this for the {part.label.toLowerCase()}, Codex needs:</strong>
               {job.needs.why && <p className={styles.phone}>{job.needs.why}</p>}
               {job.needs.packages.map((p) => (
                 <label key={p} className={styles.pick}>

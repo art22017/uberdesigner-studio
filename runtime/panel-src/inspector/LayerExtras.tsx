@@ -13,7 +13,7 @@ import styles from "./Inspector.module.css";
 // to, the picture or video it shows (replaced with one from the computer), the settings of an effect the map lists,
 // and Delete. Each is written straight into the site's files when the inspector is sure where it lives: quietly, with
 // Undo beside the footer's line and a version in History. When it isn't sure, nothing is sent: the footer says why
-// and offers to ask Claude (directEdit.ts).
+// and offers to ask Codex (directEdit.ts).
 
 type Direct = DirectOut;
 
@@ -64,11 +64,11 @@ export function LayerExtras({ part, doc, seen, version, settings, blocked, onSta
     setMedia(src ? { src, shown, video: m?.tagName === "VIDEO" } : null);
   }, [part.id, doc, seen, version]);
 
-  // again: the same edit sent once more for Claude to make, when the person asks for that
+  // again: the same edit sent once more for Codex to make, when the person asks for that
   const finish = (out: Direct, what: string, again: () => void, asked: boolean) => {
     if (!out.ok) throw new Error(out.error ?? `The ${what} couldn't be changed`);
     if (asked && !out.direct) {
-      onStatus(`Sent to Claude: ${out.why ?? "it couldn't be done directly"}`);
+      onStatus(`Sent to Codex: ${out.why ?? "it couldn't be done directly"}`);
       return onDone();
     }
     tellDirect(out, `${what} changed in the file`, onStatus, again, onDone);
@@ -150,7 +150,7 @@ export function LayerExtras({ part, doc, seen, version, settings, blocked, onSta
   );
 }
 
-// Delete: Claude removes the layer from the code; Undo on its card (or History) brings it back
+// Delete: Codex removes the layer from the code; Undo on its card (or History) brings it back
 export function DeleteLayer({ part, settings, jobs, blocked, onStatus }: Pick<Props, "part" | "settings" | "jobs" | "blocked" | "onStatus">) {
   const remove = async () => {
     if (blocked) return onStatus(blocked);
@@ -169,7 +169,7 @@ export function DeleteLayer({ part, settings, jobs, blocked, onStatus }: Pick<Pr
     }
   };
   return (
-    <button type="button" className={`${styles.ghost} ${styles.danger} ${styles.deleteLayer}`} onClick={() => void remove()} title="Claude removes it from the code; Undo on the card brings it back">
+    <button type="button" className={`${styles.ghost} ${styles.danger} ${styles.deleteLayer}`} onClick={() => void remove()} title="Codex removes it from the code; Undo on the card brings it back">
       Delete layer
     </button>
   );
@@ -224,7 +224,7 @@ function Effect({ part, version, settings, blocked, onStatus, onDone, onPlay, mo
       const out = await post("/__inspector/param", JSON.stringify({ partId: part.id, name: key, value, model: settings.model, effort: "low", claude: asked !== undefined }));
       if (!out.ok) throw new Error(out.error ?? "Couldn't set it");
       if (asked !== undefined && !out.direct) {
-        onStatus(`Sent to Claude: ${out.why ?? "it couldn't be done directly"}`);
+        onStatus(`Sent to Codex: ${out.why ?? "it couldn't be done directly"}`);
         return onDone();
       }
       // Not written: the slider goes back to the number the file has
@@ -267,7 +267,7 @@ function Effect({ part, version, settings, blocked, onStatus, onDone, onPlay, mo
                 <strong className={styles.tokenName}>{p.label}</strong>
               </div>
               <p className={styles.phone}>
-                Lost its place in the code{flag?.by && flag.by !== "the map" ? ` after “${flag.by.slice(0, 60)}”` : ""}: the number after <code>{(p.find ?? p.name ?? "").slice(0, 40)}</code> isn't in {p.file} once any more. Ask Claude to “fix the {p.label} setting”.
+                Lost its place in the code{flag?.by && flag.by !== "the map" ? ` after “${flag.by.slice(0, 60)}”` : ""}: the number after <code>{(p.find ?? p.name ?? "").slice(0, 40)}</code> isn't in {p.file} once any more. Ask Codex to “fix the {p.label} setting”.
               </p>
             </div>
           );

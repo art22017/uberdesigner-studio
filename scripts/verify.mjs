@@ -323,18 +323,18 @@ for (const f of src.filter(isMarkup)) {
   }
 }
 
-// --- Claude Code on this computer: the inspector's changes run the `claude` command from the dev server. Setup checks
+// --- Codex on this computer: the inspector's changes run the `claude` command from the dev server. Setup checks
 // it first, in the chat (step 0, setup-check.sh); this is the backstop for a setup that put it off.
 const person = [];
 {
   const c = claudeCode();
-  if (c.state === "missing") person.push(`Claude Code isn't installed as a terminal command, and uberdesigner studio needs it to make changes (Claude Code in the desktop app or an IDE doesn't add it). Offer to connect it now, as in step 0 of SKILL.md (explain; they run the command)`);
-  else if (c.state === "old") person.push(`Claude Code ${c.version} is too old to report its sign-in: offer to connect it now, as in step 0 of SKILL.md`);
-  else if (c.state === "signed-out") person.push(`Claude Code ${c.version} is installed but not signed in, so uberdesigner studio can't make changes yet. Offer to connect it now, as in step 0 of SKILL.md`);
-  else if (c.apiKey) ok.push(`Claude Code ${c.version} found; ANTHROPIC_API_KEY is set (the dev server must be started with it too)`);
+  if (c.state === "missing") person.push(`Codex isn't installed as a terminal command, and uberdesigner studio needs it to make changes (Codex in the desktop app or an IDE doesn't add it). Offer to connect it now, as in step 0 of SKILL.md (explain; they run the command)`);
+  else if (c.state === "old") person.push(`Codex ${c.version} is too old to report its sign-in: offer to connect it now, as in step 0 of SKILL.md`);
+  else if (c.state === "signed-out") person.push(`Codex ${c.version} is installed but not signed in, so uberdesigner studio can't make changes yet. Offer to connect it now, as in step 0 of SKILL.md`);
+  else if (c.apiKey) ok.push(`Codex ${c.version} found; OPENAI_API_KEY is set (the dev server must be started with it too)`);
   else {
-    ok.push(`Claude Code ${c.version} installed and signed in with ${c.how}: uberdesigner studio can make changes`);
-    if (c.days < 7) person.push(`Claude Code's sign-in runs out in ${Math.max(0, Math.round(c.days))} day(s): offer to sign in again, as in step 0 of SKILL.md`);
+    ok.push(`Codex ${c.version} installed and signed in with ${c.how}: uberdesigner studio can make changes`);
+    if (c.days < 7) person.push(`Codex's sign-in runs out in ${Math.max(0, Math.round(c.days))} day(s): offer to sign in again, as in step 0 of SKILL.md`);
   }
 }
 
@@ -346,7 +346,7 @@ print("TELL ", person);
 console.log(
   errors.length
     ? `\n${errors.length} error(s): fix the map or the code and run verify again.`
-    : (person.length ? "\nTELL lines are for the person, not the map: offer to connect Claude Code now, as in step 0 of SKILL.md.\n" : "") +
+    : (person.length ? "\nTELL lines are for the person, not the map: offer to connect Codex now, as in step 0 of SKILL.md.\n" : "") +
       "\nThe map is consistent with the code. Last step: open the site, press I and check that every outlined part frames what its label names (a layer marked \"not on page\" has a tag or an address the page doesn't answer: pick it and the editor says why).",
 );
 process.exit(errors.length ? 1 : 0);

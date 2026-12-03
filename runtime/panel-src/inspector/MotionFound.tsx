@@ -136,7 +136,7 @@ export function MotionFound({ part, doc, seen, version, settings, blocked, onSta
       const out = (await res.json()) as DirectOut;
       if (!out.ok) throw new Error(out.error ?? "Couldn't set it");
       if (asked && !out.direct) {
-        onStatus(`Sent to Claude: ${out.why ?? "it couldn't be done directly"}`);
+        onStatus(`Sent to Codex: ${out.why ?? "it couldn't be done directly"}`);
         return onDone();
       }
       if (!out.direct) {

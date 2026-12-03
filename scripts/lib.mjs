@@ -3,9 +3,10 @@
 
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 // One rule for what a plain HTML site is, shared with the inspector's server (Node 23.6+ runs the .ts file as is)
 import { htmlEntry, siteServer, stackSupport } from "../runtime/server/adapters.ts";
 import { tokenKind } from "../runtime/server/reconcile.ts";
@@ -48,7 +49,7 @@ export function workDir(dir) {
 // can point the scripts at a TypeScript 5 elsewhere with DESIGN_MAP_TS=/path/to/node_modules/typescript.
 // The skill's own TypeScript 5 is the fallback when the project's is 7: the one installed for it in .typescript/ (see
 // the message below), else its dev dependency
-const SKILL_DIR = resolve(new URL(".", import.meta.url).pathname, "..");
+const SKILL_DIR = resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
 export function loadTypeScript(dir) {
   const candidates = [process.env.DESIGN_MAP_TS, join(dir, "package.json"), join(SKILL_DIR, ".typescript", "package.json"), join(SKILL_DIR, "package.json")].filter(Boolean);
   for (const from of candidates) {
@@ -92,7 +93,7 @@ export function sourceFiles(dir) {
       if (SKIP.has(name) || name.startsWith(".")) continue;
       const abs = join(d, name);
       if (statSync(abs).isDirectory()) walk(abs);
-      else if (!html || /\.(html?|css|m?js|json)$/.test(name)) out.push(relative(dir, abs));
+      else if (!html || /\.(html?|css|m?js|json)$/.test(name)) out.push(relative(dir, abs).replace(/\\/g, "/"));
     }
   };
   if (html) walk(dir);
@@ -177,20 +178,21 @@ export function claudeBin() {
 // state: "ready" | "missing" (no terminal command) | "old" (can't report its sign-in) | "signed-out"
 // how: who pays (Claude subscription, API billing, an API key); days: days until the sign-in runs out
 export function claudeCode() {
-  const bin = claudeBin();
-  const version = spawnSync(bin, ["--version"], { encoding: "utf8", timeout: 15000 });
-  if (version.status !== 0) return { state: "missing", bin };
-  const v = version.stdout.trim().split(" ")[0];
-  if (process.env.ANTHROPIC_API_KEY) return { state: "ready", bin, version: v, how: "an API key (ANTHROPIC_API_KEY)", apiKey: true };
-  let auth = null;
-  try {
-    auth = JSON.parse(spawnSync(bin, ["auth", "status", "--json"], { encoding: "utf8", timeout: 15000 }).stdout);
-  } catch {
-    /* an older Claude Code without auth status */
+  let bin = process.env.CODEX_BIN || "codex";
+  if (bin === "codex" && process.platform === "win32") {
+    const paths = spawnSync("where.exe", ["codex"], { encoding: "utf8" }).stdout?.split(/\r?\n/).filter(Boolean) ?? [];
+    for (const candidate of paths) {
+      if (candidate.toLowerCase().endsWith(".exe")) { bin = candidate; break; }
+      if (candidate.toLowerCase().endsWith(".cmd")) {
+        const script = join(dirname(candidate), "node_modules", "@openai", "codex", "bin", "codex.js");
+        if (existsSync(script)) { bin = script; break; }
+      }
+    }
   }
-  if (!auth) return { state: "old", bin, version: v };
-  if (!auth.loggedIn) return { state: "signed-out", bin, version: v };
-  const how = auth.authMethod === "claude.ai" ? "a Claude subscription" : "an Anthropic Console account (API billing)";
-  const days = auth.loginExpiresAt ? (Date.parse(auth.loginExpiresAt) - Date.now()) / 86400000 : Infinity;
-  return { state: "ready", bin, version: v, how, days };
+  const run = (args) => spawnSync(/\.[cm]?js$/i.test(bin) ? process.execPath : bin, /\.[cm]?js$/i.test(bin) ? [bin, ...args] : args, { encoding: "utf8", timeout: 15000 });
+  const version = run(["--version"]);
+  if (version.status !== 0) return { state: "missing", bin };
+  const auth = run(["login", "status"]);
+  if (auth.status !== 0) return { state: "signed-out", bin, version: version.stdout.trim() };
+  return { state: "ready", bin, version: version.stdout.trim(), how: "Codex account", days: Infinity };
 }

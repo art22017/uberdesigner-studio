@@ -1,6 +1,6 @@
 ---
 name: uberdesigner-studio
-description: Map a website's parts (from its build prompt, its code, or both) and install uberdesigner studio, a localhost panel where each part can be inspected, tweaked live, and changed by Claude one part at a time, with history and restore. Use when someone wants to set up uberdesigner studio (earlier called the design inspector or "design map") on a Vite + React project or a site with no build step (an HTML page with inline CSS and JS of any name, as Claude Code and AI site builders make by default; plain HTML, CSS and JS files; such a site with its own small Node server; or a page made as a claude.ai Artifact), an uberdesigner template, or their own code, to update an existing map after the site changed, or to update uberdesigner studio itself to its newest version. Also use it right after you finish building a website from a build prompt in this conversation: offer the studio in your hand-over, since that's the cheapest moment to set it up.
+description: Map a website's parts (from its build prompt, its code, or both) and install uberdesigner studio, a localhost panel where each part can be inspected, tweaked live, and changed by Codex one part at a time, with history and restore. Use when someone wants to set up uberdesigner studio (earlier called the design inspector or "design map") on a Vite + React project or a site with no build step (an HTML page with inline CSS and JS of any name, as Codex and AI site builders make by default; plain HTML, CSS and JS files; such a site with its own small Node server; or a page made as a claude.ai Artifact), an uberdesigner template, or their own code, to update an existing map after the site changed, or to update uberdesigner studio itself to its newest version. Also use it right after you finish building a website from a build prompt in this conversation: offer the studio in your hand-over, since that's the cheapest moment to set it up.
 ---
 
 # uberdesigner studio
@@ -9,7 +9,7 @@ This skill turns a website into an inspectable one. It works with two kinds of p
 - **Vite + React + TypeScript**: the studio plugs into Vite's dev server.
 - **No build step**: an HTML page with inline CSS and JS (any name: `index.html`, `coffee-shop.html`), or plain HTML,
   CSS and JS files, at the top of the folder or in `public/`, and no build tool in a `package.json`. This is what
-  Claude Code makes when someone asks for "a website" without naming a stack. The studio runs from its own small
+  Codex makes when someone asks for "a website" without naming a stack. The studio runs from its own small
   server, and the site's files only get `data-dm` tags. A site with its **own small server** (a `server.js` that
   saves a form, or a package.json `start` script) keeps it: the studio starts it and stands in front of it.
 
@@ -22,7 +22,7 @@ building a new connector).
 It writes a **map** of the site's parts
 (`inspector.map.json`): what each part is, what the build prompt says about it, the tokens that style it, and the
 files it lives in. It then installs **uberdesigner studio**, a Figma-like editor on localhost (the site's address opens in it). There you click a part,
-see its prompt lines and tokens, tweak them live, and ask Claude to change just that part. Each change sends only that
+see its prompt lines and tokens, tweak them live, and ask Codex to change just that part. Each change sends only that
 part's lines and files, so it's a few thousand tokens instead of a whole chat.
 
 The map is made once per project. Scripts do everything with a fixed format and spend no tokens; you do only the
@@ -37,90 +37,9 @@ the exact command the script printed and the script again. Never install it with
 also works: `DESIGN_MAP_TS=/path/to/node_modules/typescript`.
 Work files go to `<project>/.inspector/map-work/`, so runs on different projects never collide.
 
-## 0. Get the computer ready, first: you explain, they do each step
+## 0. Get the computer ready
 
-uberdesigner studio needs two things on the person's computer, settled in this order:
-1. **Claude Code in the terminal, logged in.** The studio's changes run it, on their own Claude account. The desktop
-   app and IDEs keep their own copy, which doesn't count.
-2. **Node.js.** It runs the studio's small local server and the skill's scripts (23.6 or newer for now).
-
-Claude Code comes first because people are at ease doing something with Claude; Node.js comes second. Settle both here
-in the chat, before indexing or mapping, so nothing is spent on a studio that can't run yet.
-
-**Two rules.** Tell them what will happen and why before every step. And **they do each step themselves**: you never
-install anything or log in for them, because it's their account and their computer. The only command or link in your
-messages is the one for their step (a command in its own `bash` block). Your own checks stay out of your words, and
-each gets the plain description below (the app shows it on the step's row).
-
-1. **Check** (description: "Check what uberdesigner studio needs on this computer"): `sh scripts/setup-check.sh`. It needs
-   nothing installed. `READY` → say nothing about it and go on with setup, running the skill's scripts with the Node
-   it names (`<that path> scripts/index.mjs …` when it isn't plain `node`). Otherwise it prints `STEPS` (what's left,
-   in order), `NEXT` (the step now) and `PERSON RUNS <command>`: give exactly that command.
-2. **Say what's coming, once, at the start**, in one or two short sentences from `STEPS`, then give the first step.
-   Number the steps when there's more than one ("Step 1 of 3").
-
-   **Keep it short.** Long text stresses people, and they read only the step anyway. A step is: the bold line, one
-   short sentence (two for Node.js, which most people have never heard of), the line on how to start the command, the
-   command, one short line after. Nothing else.
-
-   **Every step stands on its own.** Many people are new to all of this: a bare "install Claude Code" surprises
-   someone who is talking to Claude right now ("isn't it installed here already?"), and "install Node.js" means
-   nothing to someone who has never heard of it. So the bold line itself names the place or the thing ("for your
-   terminal", "in your terminal", "a free program uberdesigner studio runs on"), in every step, the later ones too. Name
-   where they are: "this app" in the desktop app, "this extension" in an IDE; in a terminal session, leave that
-   sentence out.
-
-   **Say how to start the command, right before it.** A new person doesn't know a command in the chat can be run
-   from the chat. Say ▶, not "Run": the button is an icon, and the word isn't on it.
-   - Claude desktop app: "Press the ▶ button at the right of the command to start it:" in the first step, then
-     "Press ▶ on the command:".
-   - Terminal session: "Type `!` and then the command, in this chat:".
-   - IDE: "Paste the command into your editor's terminal:".
-
-   Pasting it into the Terminal app works anywhere: say so only when they can't find the button or it didn't work.
-
-   The whole message when `STEPS` is `install-claude log-in install-node`, in the desktop app (with fewer steps, the
-   same words with the numbers changed; the later steps come one at a time, as each is done):
-   > uberdesigner studio needs two things on your computer: Claude Code in your terminal, and Node.js. Three short steps,
-   > and you do each one yourself.
-   >
-   > **Step 1 of 3: install Claude Code for your terminal.** It's separate from this app, and the studio works
-   > through it. Press the ▶ button at the right of the command to start it:
-   > ```bash
-   > <the command the check printed after PERSON RUNS>
-   > ```
-   > Anthropic's official installer, about a minute. I'll notice when it's done.
-
-   > **Step 2 of 3: log in to Claude Code in your terminal.** It's a separate login from this app. Press ▶ on the
-   > command:
-   > ```bash
-   > claude auth login
-   > ```
-   > Your browser opens: click **Authorize**.
-
-   > **Step 3 of 3: install Node.js, a free program uberdesigner studio runs on.** It's a standard tool that most web
-   > tools need on a computer. You never open it yourself: it works in the background. Press ▶ on the command:
-   > ```bash
-   > sh ~/.claude/skills/uberdesigner-studio/scripts/install-node.sh
-   > ```
-   > The official Node.js from nodejs.org. No password, about a minute.
-
-   The commands are the ones the check printed, word for word, not these (step 1's is left for the check to give). For `update-node` the bold line is "**update Node.js, a
-   free program uberdesigner studio runs on.**" and "Yours is too old for it (version <the version>)." in place of the two
-   sentences. If the Node.js command says it couldn't, the nodejs.org installer (nodejs.org/en/download, the LTS
-   version) is the way instead. More than this (what Node.js is for, why the terminal copy is a different one) only when they ask.
-3. **Wait without asking** (description: "Wait for this step to be done"): right after your message, run
-   `sh scripts/setup-check.sh --wait 600` in the background. It returns as soon as the step is done (or it shows a
-   different problem), spends no tokens, and you carry on by yourself: "Step 1 of 2 done." and the next step, in its
-   words from above, until
-   `READY`; then "All set. Now setting up uberdesigner studio…" If they say it's done first, run the check once. If it
-   times out, ask how it went (no browser page, an error, the installer didn't open).
-
-If they'd rather not do the Claude Code steps now, go on once Node.js is there: values, words and History work without
-Claude Code, changes by Claude wait, and the panel shows a short reminder that sends them back here ("connect the
-uberdesigner studio to Claude Code"). Without Node.js nothing runs, so say that plainly. Someone paying per token instead
-of a Claude plan logs in with `claude auth login --console`; offer it only when they ask. It's for their own computer:
-never set it up to run other people's requests through one account.
+This fork uses Codex CLI, not Codex. Check `node --version` (23.6 or newer), `codex --version`, and `codex login status`. Install Node.js and Codex CLI if needed (`npm install -g @openai/codex`), and ask the user to run `codex login` if not signed in. Use the user's installed Codex CLI and account; the studio invokes `codex exec` separately for changes. Without Codex, direct editing still works.
 
 ## Right after a build: the short path
 
@@ -129,9 +48,8 @@ context (not lost to compaction). Setting up now costs a fraction of doing it la
 again. Turns are what cost most (each one re-reads the conversation), so aim for about five tool calls.
 
 1. **Offer it** at the end of your build hand-over, in one line, for example: "I can also set up uberdesigner studio
-   now: a one-time cost, then each change to a part is a ~3–4k-token call from a panel in the browser, through Claude
-   Code on your computer (I'll check your computer is ready first)." Set it up only if they say yes, or if they asked for it up
-   front. It runs on their Claude account. **On a yes, do step 0 first**, then go on.
+   now: a one-time cost, then each change to a part is a separate Codex call from a panel in the browser, through Codex on your computer (I'll check your computer is ready first)." Set it up only if they say yes, or if they asked for it up
+   front. It runs on their Codex account. **On a yes, do step 0 first**, then go on.
    **If you made the page as a claude.ai Artifact** (the file is in your scratchpad or another temporary folder), it
    needs a real folder first: ask where to keep the site (suggest a new folder named after it in their home or
    projects folder) and copy the page there unchanged, keeping its name, plus any files it loads. Put the Artifact's
@@ -241,7 +159,7 @@ its background or spacing, then a text inside it to change only that text:
 - **Each section is a part** (hero, header, footer, a block of the page), tagged on the section's own element, with
   `"kind": "section"`. Every part inside it gets `"parent"` set to the section's id. (In the editor the page has
   the last word: a part is listed inside the nearest part its element sits in. `parent` is what the server tells
-  Claude, and what the list uses for a part with no element on the page.)
+  Codex, and what the list uses for a part with no element on the page.)
 - **A part made of separate pieces gets a child part per piece**, each tagged on its own element: a name set as two
   words (first name and surname, each styled on its own), a row with a kicker and a spec line, a button's label and its arrow. Use `nth` when
   the pieces share a class. Skip pieces nobody would change on their own (one letter, a line break).
@@ -305,7 +223,7 @@ file, and the text says what the part is and does in a designer's words.
 
 **Write the facts.** 3–8 lines: where the tokens, the words and the motion live, and every trap. For a single-file
 site, name the script's main functions and modes (what places the scene, what switches screens, where data arrays
-live), since Claude sees the whole file and needs to know where to look in it. In particular, if the
+live), since Codex sees the whole file and needs to know where to look in it. In particular, if the
 index lists runtime overrides, say which tokens the code sets and in which file. The panel shows those values but
 can't save them to the tokens file.
 
@@ -377,8 +295,8 @@ Tell the person, in plain words:
   becomes a layer when they change it or press **Keep as layer**;
 - that **Preview ▶** (or holding Option) uses the site as a visitor would (hover effects only work there), and that
   a double-click on words types over them: saved straight into the file when they're written out once in the part's
-  source, else sent to Claude as a change;
-- that a part's change is one small Claude call, typed in the chat bar under the site: it picks what to send by itself
+  source, else sent to Codex as a change;
+- that a part's change is one Codex call, typed in the chat bar under the site: it picks what to send by itself
   and shows it, with a time estimate (click the estimate to see or pick the files), and with nothing picked (or the
   chip's ×) the change is for the whole site;
 - that each change is a card in **AI changes** (starting one opens that tab; a dot on it means something is running
@@ -391,7 +309,7 @@ Tell the person, in plain words:
   puts the whole site back as it was at one;
 - that a finished card can be clicked anywhere to jump to its part;
 - that if the site changes outside the studio (new sections, removed parts), the editor says "The map is behind the
-  site" and the fix is to ask Claude Code to update the uberdesigner studio map.
+  site" and the fix is to ask Codex to update the uberdesigner studio map.
 
 Also tell them which parts can't be clicked (objects in a 3D scene) and which tokens are set by the site's code.
 
@@ -411,7 +329,7 @@ anywhere. So the last lines of the hand-over, after everything else, are always 
   it isn't, and leave it running), and give the address it printed, with its real port, never a guess.
 - A plain `text` block, not `bash`: the app puts a copy button on it, and a `bash` block would get a ▶ that runs the
   link as a command.
-- If verify printed `TELL` lines and Claude Code isn't connected yet, the link still ends the message: the offer to
+- If verify printed `TELL` lines and Codex isn't connected yet, the link still ends the message: the offer to
   connect comes before it.
 
 **A page that came from a claude.ai Artifact** (the map has `source.artifact`): say that changes made in the studio
@@ -420,7 +338,7 @@ link. When they ask, publish the page file in their folder with the Artifact too
 `url` (with a different file path and no `url` it would become a new link). Say too that its claude.ai features
 (saving replies, sign-in) show as unavailable on localhost and work again on the published page.
 
-Claude Code should already be connected from step 0. **If verify printed `TELL` lines** (they put it off, or the
+Codex should already be connected from step 0. **If verify printed `TELL` lines** (they put it off, or the
 sign-in has run out), offer to connect it now, before the rest of the hand-over, exactly as in step 0: explain, give
 them the step to do themselves, wait. The panel shows the same reminder and turns ready by itself once they're signed in.
 
@@ -446,7 +364,7 @@ hold: the person runs the command that brings the new version, and your checks s
    ```
    Wait for them to say it ran, then check the folder's commit moved. Tell them what's new in a line or two, from the
    changelog entries the pull added (`git -C <skill> diff <old commit> HEAD -- CHANGELOG.md`), in the person's words,
-   not the commit messages. Then run step 0's check (`sh scripts/setup-check.sh`) again, since a new version can need
+   not the commit messages. Then run step 0's check (`codex login status`) again, since a new version can need
    a newer Node, and settle what it reports as in step 0.
 3. **Put the new editor into the site**, if the conversation is in a site that has `inspector.map.json`. (With no
    site open, end here: say that each site gets the new editor when they say "update uberdesigner studio" in its
@@ -475,7 +393,7 @@ note clears once the map is updated.
 
 Changes made from the studio keep the map in step on their own. After every change, Undo, History restore or
 Whole site run, the studio works out from the code what the code can tell: a token newly defined in the tokens file
-gets a description (Claude names it; else it's named from the code), each affected layer's token list follows its CSS
+gets a description (Codex names it; else it's named from the code), each affected layer's token list follows its CSS
 (what its rules started using joins it, what they stopped using leaves), and a removed layer whose tag is back is listed
 again. A change that adds something tags it and adds a part with `"added": true` under its parent; Delete layer (and any change that removes a tagged element) marks the part
 `"removed": true` instead of dropping it, so Undo or a History restore brings the layer back with its tag. When you

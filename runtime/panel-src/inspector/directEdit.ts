@@ -39,5 +39,5 @@ export function tellDirect(out: DirectOut, done: string, say: Say, askClaude: ()
     after();
     return;
   }
-  say(`Not changed: ${out.why ?? "the studio can't be sure where this lives in the files"}.`, { label: `Ask Claude${cost(out.tokens)}`, run: askClaude });
+  say(`Not changed: ${out.why ?? "the studio can't be sure where this lives in the files"}.`, { label: `Ask Codex${cost(out.tokens)}`, run: askClaude });
 }

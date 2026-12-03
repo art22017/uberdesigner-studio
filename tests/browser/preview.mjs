@@ -42,7 +42,7 @@ const port = await new Promise((ok) => {
     s.close(() => ok(p));
   });
 });
-const server = spawn(process.execPath, [join(SITE, ".inspector", "tool", "server", "serve.ts"), "--port", String(port)], { cwd: SITE, env: { ...process.env, CLAUDE_BIN: join(REPO, "tests", "sites", "fake-claude.mjs") }, stdio: "ignore" });
+const server = spawn(process.execPath, [join(SITE, ".inspector", "tool", "server", "serve.ts"), "--port", String(port)], { cwd: SITE, env: { ...process.env, CODEX_BIN: join(REPO, "tests", "sites", "fake-claude.mjs") }, stdio: "ignore" });
 await sleep(1500);
 
 const failed = [];

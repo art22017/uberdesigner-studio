@@ -4,7 +4,7 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join, normalize, relative, resolve } from "node:path";
+import { isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { detectStack } from "./adapters.ts";
 
 // The site's folder. This file lives in <site>/.inspector/tool/server/, so the site is three folders up; useRoot()
@@ -97,7 +97,7 @@ export function exec(
   opts: { cwd?: string; env?: NodeJS.ProcessEnv; input?: string; timeout?: number; onLine?: (line: string) => void; onSpawn?: (c: ChildProcess) => void } = {},
 ): Promise<{ code: number | null; out: string; err: string; timedOut: boolean }> {
   return new Promise((ok) => {
-    const child = spawn(bin, args, { cwd: opts.cwd ?? ROOT, env: opts.env ?? process.env });
+    const child = spawn(/\.[cm]?js$/i.test(bin) ? process.execPath : bin, /\.[cm]?js$/i.test(bin) ? [bin, ...args] : args, { cwd: opts.cwd ?? ROOT, env: opts.env ?? process.env });
     opts.onSpawn?.(child);
     let out = "";
     let err = "";
@@ -142,7 +142,7 @@ export function safePath(rel: string): string {
   return abs;
 }
 
-export const rel = (p: unknown) => (typeof p === "string" ? p.replace(ROOT + "/", "") : "");
+export const rel = (p: unknown) => typeof p === "string" ? (isAbsolute(p) ? relative(ROOT, p) : p).replace(/\\/g, "/") : "";
 
 // pnpm as the dev server was started with it (npm_execpath), else from the PATH
 export function pnpm(args: string[]) {

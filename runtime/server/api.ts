@@ -34,25 +34,9 @@ export async function status(res: ServerResponse) {
   const version = await exec(bin, ["--version"]);
   if (version.code !== 0) return reply(res, 200, { ok: true, status: { installed: false, loggedIn: false } satisfies Status });
   const s: Status = { installed: true, version: version.out.trim().split(" ")[0], loggedIn: false };
-  if (process.env.ANTHROPIC_API_KEY) {
-    s.loggedIn = true;
-    s.method = "API key (ANTHROPIC_API_KEY)";
-    return reply(res, 200, { ok: true, status: s });
-  }
-  try {
-    const auth = JSON.parse((await exec(bin, ["auth", "status", "--json"])).out) as {
-      loggedIn?: boolean;
-      authMethod?: string;
-      email?: string;
-      loginExpiresAt?: string;
-    };
-    s.loggedIn = !!auth.loggedIn;
-    s.method = auth.authMethod === "claude.ai" ? "Claude subscription" : auth.authMethod ? "Anthropic Console (API billing)" : undefined;
-    s.account = auth.email;
-    s.expires = auth.loginExpiresAt;
-  } catch {
-    /* an older Claude Code without `auth status`: treat as not signed in; the panel says what to run */
-  }
+  const auth = await exec(bin, ["login", "status"]);
+  s.loggedIn = auth.code === 0;
+  s.method = s.loggedIn ? "Codex account" : undefined;
   reply(res, 200, { ok: true, status: s });
 }
 
@@ -128,7 +112,7 @@ export async function contextPreview(req: IncomingMessage, res: ServerResponse) 
   const { partId, request = "", files, page } = JSON.parse(await body(req)) as { partId?: string; request?: string; files?: string[]; page?: RunRequest["page"] };
   const sent = contextFor({ partId, request, files, page });
   const chars = sentChars(sent, view);
-  reply(res, 200, { ok: true, sources: describeContext(sent), chars, tokens: Math.round(chars / 3.6) + 3000, eta: predict("claude-opus-5-5", "part", chars) });
+  reply(res, 200, { ok: true, sources: describeContext(sent), chars, tokens: Math.round(chars / 3.6) + 3000, eta: predict("default", "part", chars) });
 }
 
 // Every /__inspector/* request. vite-plugin.ts mounts it as middleware; serve.ts calls it directly.
@@ -285,7 +269,7 @@ export async function handleInspector(req: IncomingMessage, res: ServerResponse,
       // next to a plain page), then put where the part's old one was
       if (url.startsWith("/__inspector/media?")) {
         const q = new URLSearchParams(url.split("?")[1]);
-        const d: DirectRequest = { partId: q.get("part") ?? "", model: q.get("model") ?? "sonnet", effort: q.get("effort") ?? "low", claude: q.get("claude") === "1" };
+        const d: DirectRequest = { partId: q.get("part") ?? "", model: q.get("model") ?? "default", effort: q.get("effort") ?? "low", claude: q.get("claude") === "1" };
         partOf(d.partId);
         const chunks: Buffer[] = [];
         let size = 0;

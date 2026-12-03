@@ -81,7 +81,7 @@ export function saveCards() {
 export function loadCards() {
   try {
     const saved = JSON.parse(readFileSync(cardsFile(), "utf8")) as Job[];
-    jobs.splice(0, jobs.length, ...saved.filter((x) => x.state === "done" || x.state === "error").map((x) => ({ ...x, thread: x.thread ?? x.id, try: x.try ?? 1, model: x.model ?? "claude-opus-5-5", effort: x.effort ?? "medium" })));
+    jobs.splice(0, jobs.length, ...saved.filter((x) => x.state === "done" || x.state === "error").map((x) => ({ ...x, thread: x.thread ?? x.id, try: x.try ?? 1, model: x.model ?? "default", effort: x.effort ?? "medium" })));
   } catch {
     /* none yet */
   }
@@ -92,9 +92,9 @@ export const threadOf = (id: string) => jobs.filter((x) => x.thread === id).sort
 export function startRun(r: RunRequest): Job {
   if (!r.request?.trim()) throw new Error("Say what to change");
   const latest = r.thread ? threadOf(r.thread).at(-1) : undefined;
-  r.model ||= latest?.model ?? "";
+  r.model ||= latest?.model ?? "default";
   r.effort ||= latest?.effort ?? "medium";
-  if (!/^claude-[a-z0-9-]+$/.test(r.model) || !/^(low|medium|high|xhigh|max)$/.test(r.effort)) throw new Error("Bad model or effort");
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(r.model) || !/^(low|medium|high|xhigh|max)$/.test(r.effort)) throw new Error("Bad model or effort");
   // A refinement continues its card: same part and kind, and the earlier tries (what was asked, what Claude did) as
   // context, so "make it more like ice" means something
   const earlier = r.thread ? threadOf(r.thread) : [];

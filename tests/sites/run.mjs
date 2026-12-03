@@ -115,7 +115,7 @@ const freePort = () =>
   });
 async function startServer(dest, captureDir) {
   const port = await freePort();
-  const env = { ...process.env, CLAUDE_BIN: FAKE, CAPTURE_DIR: captureDir };
+  const env = { ...process.env, CODEX_BIN: FAKE, CAPTURE_DIR: captureDir };
   const vite = ["vite.config.ts", "vite.config.js", "vite.config.mjs"].some((f) => existsSync(join(dest, f)));
   const child = vite
     ? spawn("pnpm", ["exec", "vite", "--port", String(port), "--strictPort"], { cwd: dest, env, detached: true, stdio: "ignore" })

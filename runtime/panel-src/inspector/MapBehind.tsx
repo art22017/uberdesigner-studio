@@ -20,7 +20,7 @@ const SHOWN = 3; // names listed per line before "+N more"
 
 // Checked when the panel loads, whenever a change finishes (it may add a file), whenever one is taken back or a version
 // is restored (the layers it added are gone from the code again), and when the window gets focus back (the code may
-// have changed in an editor or another Claude chat). `when` is anything that changes at those moments.
+// have changed in an editor or another Codex chat). `when` is anything that changes at those moments.
 export function useMapCheck(when: string | number): MapCheck | null {
   const [check, setCheck] = useState<MapCheck | null>(null);
   useEffect(() => {
@@ -82,7 +82,7 @@ export function MapBehind({ check }: { check: MapCheck | null }) {
         </ul>
       )}
       <p>
-        New or changed parts can't be picked until it's updated. Ask Claude Code to <q>update the uberdesigner studio map</q>; it
+        New or changed parts can't be picked until it's updated. Ask Codex to <q>update the uberdesigner studio map</q>; it
         keeps your parts and history.
       </p>
       <button type="button" className={styles.behindCopy} onClick={copy}>

@@ -62,7 +62,7 @@ export function account(root: string, j: JobLike): number {
   try {
     const t = read();
     // A direct edit (typed words, a slider) saved a part change, not a whole Claude Code run
-    const saved = j.mode !== "part" || j.state !== "done" ? 0 : j.direct ? BACKTEST.inspector : Math.max(0, BACKTEST.claudeCode - used);
+    const saved = 0; // Claude benchmarks do not measure Codex savings.
     const site = (t.sites[root] ??= { name: basename(root), used: 0, saved: 0, changes: 0 });
     for (const c of [t, site]) {
       c.used += used;

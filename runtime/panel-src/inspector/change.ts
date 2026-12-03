@@ -25,12 +25,7 @@ import type { Job, Jobs, Mode } from "./jobs";
 //   it lists exactly that instead; you tick what to allow and run it again, still as one call.
 // - "Whole site" runs Claude Code as an agent across the project, under a budget you pick, and runs alone.
 
-export const MODELS = [
-  { id: "claude-fable-5-2", label: "Fable 5.2" },
-  { id: "claude-opus-5-5", label: "Opus 5.5" },
-  { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
-  { id: "claude-haiku-5-5", label: "Haiku 5.5" },
-];
+export const MODELS = [{ id: "default", label: "Codex default" }];
 export const EFFORTS = ["low", "medium", "high"];
 export const BUDGETS = [0.5, 1, 2, 5, 0];
 export const FIXED_TOKENS = 3000; // every part run: the endpoint's instructions plus what Claude Code adds (measured 2026-11-12)
@@ -46,7 +41,7 @@ export const NO_EXTRAS: Extras = { packages: [], files: [], allowNew: false };
 // How changes run, picked in the chat bar and used by every run from the editor
 export type Settings = { model: string; effort: string; budget: number };
 // Opus 5.5 is where a new site starts: the savings test ran on it (docs/methodology.md). The list above is by size.
-export const DEFAULT_SETTINGS: Settings = { model: "claude-opus-5-5", effort: "medium", budget: 1 };
+export const DEFAULT_SETTINGS: Settings = { model: "default", effort: "medium", budget: 1 };
 
 export const promptText = (part: Part) =>
   [...part.prompt.map((r) => `${r.where}: ${r.text}`), ...(part.note ? [part.note] : [])].join("\n");

@@ -9,7 +9,7 @@ if (args[0] === "--version") {
   console.log("2.1.325 (Claude Code)");
   process.exit(0);
 }
-if (args[0] === "auth") {
+if (args[0] === "login") {
   console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai", subscriptionType: "max" }));
   process.exit(0);
 }
@@ -23,7 +23,8 @@ process.stdin.on("end", () => {
     const answer = readFileSync(scripted, "utf8");
     unlinkSync(scripted);
     const usage = { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 10 };
-    console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: answer, usage, total_cost_usd: 0, num_turns: 1 }));
+    console.log(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: answer } }));
+    console.log(JSON.stringify({ type: "turn.completed", usage }));
     process.exit(0);
   }
   process.exit(1);

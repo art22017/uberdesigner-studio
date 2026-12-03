@@ -35,62 +35,28 @@ export async function runProject(j: Job, r: RunRequest) {
   j.eta = predict(r.model, "project", 0);
   const context = r.part && r.part !== "Whole site" ? `The owner picked this part on the page: ${r.part}.\nWhat the build prompt says about it:\n${r.prompt}\n\n` : "";
   const prompt = `${context}Request:\n${r.request.trim()}`;
-  const args = [
-    "-p",
-    "--safe-mode",
-    "--output-format",
-    "stream-json",
-    "--verbose",
-    "--model",
-    r.model,
-    "--effort",
-    r.effort,
-    "--permission-mode",
-    "acceptEdits",
-    "--append-system-prompt",
-    withFacts(PROJECT_SYSTEM, "Where things are in this project:"),
-    // Only the tools a site change needs: every tool definition is resent at every step, so fewer is cheaper
-    "--tools",
-    "Read,Edit,Write,Glob,Grep,Bash",
-    "--exclude-dynamic-system-prompt-sections",
-    ...(r.budget ? ["--max-budget-usd", String(r.budget)] : []),
-    ...(r.session ? ["--resume", r.session] : []),
-    "--allowedTools",
-    ...PROJECT_TOOLS,
-  ];
-  let final: CliResult | null = null;
+  const args = ["exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write", "-c", `model_reasoning_effort="${r.effort}"`, ...(r.model && r.model !== "default" ? ["--model", r.model] : []), ...(r.session ? ["resume", r.session] : []), "-"];
+  let summary = "";
+  let completed = false;
+  const started = Date.now();
   const out = await exec(findClaude(), args, {
-    input: prompt,
-    timeout: PROJECT_TIMEOUT_MS,
-    onSpawn: (c) => procs.set(j.id, c),
+    input: `${withFacts(PROJECT_SYSTEM, "Where things are in this project:")}\n\n${prompt}`,
+    timeout: PROJECT_TIMEOUT_MS, onSpawn: (c) => procs.set(j.id, c),
     onLine: (line) => {
-      j.progress.lastAt = Date.now();
-      j.progress.phase = "working";
-      let ev: { type?: string; session_id?: string; message?: { content?: { type: string; name?: string; text?: string; input?: Record<string, unknown> }[] } } & CliResult;
+      j.progress.lastAt = Date.now(); j.progress.phase = "working";
       try {
-        ev = JSON.parse(line);
-      } catch {
-        return;
-      }
-      if (ev.session_id) j.session = ev.session_id;
-      if (ev.type === "assistant") {
-        for (const c of ev.message?.content ?? []) {
-          if (c.type === "tool_use" && c.name) j.log.push(describeTool(c.name, c.input ?? {}));
-          if (c.type === "text" && c.text?.trim()) j.log.push(c.text.trim().slice(0, 300));
-        }
-      }
-      if (ev.type === "result") final = ev;
+        const ev = JSON.parse(line);
+        if (ev.type === "thread.started") j.session = ev.thread_id;
+        if (ev.type === "item.completed" && ev.item?.type === "agent_message") { summary = ev.item.text || ""; j.log.push(summary.slice(0, 300)); }
+        if (ev.type === "item.started" && ev.item?.type === "command_execution") j.log.push(`Running ${String(ev.item.command || "").slice(0, 200)}`);
+        if (ev.type === "turn.completed") { completed = true; j.usage = { input: ev.usage?.input_tokens || 0, output: ev.usage?.output_tokens || 0, costUsd: 0, seconds: Math.round((Date.now() - started) / 100) / 10, weighted: (ev.usage?.input_tokens || 0) + (ev.usage?.output_tokens || 0) }; }
+      } catch { /* ignore non-JSON output */ }
     },
   });
-  const res = final as CliResult | null;
   procs.delete(j.id);
-  if (j.stopped) throw new Error("Stopped. What it changed before you stopped it is kept as a version you can undo.");
-  if (!res) {
-    if (out.timedOut) throw new Error(`Claude Code was still working after ${PROJECT_TIMEOUT_MS / 60000} minutes, so it was stopped. What it changed so far is kept as a version you can undo.`);
-    throw new Error((out.err.trim() || `Claude Code stopped without a result (exit code ${out.code ?? "none"}).`).slice(0, 400));
-  }
-  j.usage = usageOf(res);
-  j.summary = res.result?.trim() ?? "";
+  if (j.stopped) throw new Error("Stopped. Changes made so far can be undone in History.");
+  if (out.code !== 0 || !completed) throw new Error((out.err.trim() || `Codex stopped without a result (exit code ${out.code}).`).slice(0, 400));
+  j.summary = summary;
   const kept = syncMap(designBefore, editableFiles(), { request: j.request });
   if (kept.length) j.log.push(`Layers kept in step: ${kept.join("; ")}`);
   if (readSite("inspector.map.json") !== mapBefore) {
@@ -98,5 +64,4 @@ export async function runProject(j: Job, r: RunRequest) {
     touchMap();
   }
   learn(r.model, "project", 0, j);
-  if (res.is_error) throw new Error(j.summary || "Claude Code stopped with an error");
 }

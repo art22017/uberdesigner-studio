@@ -177,7 +177,7 @@ export function TokenControl({ name, meta, saved, phone, site, value, changed, o
         </p>
       )}
       {site !== undefined && (
-        <p className={styles.phone}>The site's code sets this at startup ({site}), over the tokens file: try values here, then ask Claude to change it where the code sets it.</p>
+        <p className={styles.phone}>The site's code sets this at startup ({site}), over the tokens file: try values here, then ask Codex to change it where the code sets it.</p>
       )}
       <button type="button" className={styles.more} aria-expanded={more} onClick={() => setMore((m) => !m)}>
         {more ? "Show less" : "Show more"}

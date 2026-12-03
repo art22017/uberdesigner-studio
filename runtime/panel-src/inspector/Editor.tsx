@@ -4,7 +4,6 @@ import { tokenLabel } from "./tokenNames";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { GROUPS, MAP, PARTS, TOKENS, ancestorsOf, childrenOf, inGroup, isNested, isPickedObject, kindOf, movePickedObject, partById, perMap, pickedObject, replaceMap, setPageTree, setPickedObject, useMapRev, type DesignMap, type Part, type PartKind } from "./parts";
 import { LayerIcon } from "./LayerIcon";
-import { Totals } from "./Totals";
 import { DeleteLayer, LayerExtras, PlayButton } from "./LayerExtras";
 import { replay } from "./play";
 import { bringTo, cancelSearch, recordSwitches, type Arrival } from "./presence";
@@ -44,7 +43,7 @@ import e from "./Editor.module.css";
 
 // The editor, laid out like Figma: layers on the left, the site in the middle at a chosen viewport size, and on the
 // right two tabs: Elements (the values of the picked layer and the site's global tokens) and AI changes (a card per
-// change Claude makes). The chat bar for asking Claude sits under the site; starting a change opens AI changes, and a
+// change Codex makes). The chat bar for asking Codex sits under the site; starting a change opens AI changes, and a
 // dot on that tab says something is running or waiting to be kept or undone. The site runs in a frame (same origin),
 // so its own code, scroll and media queries behave as they would at that width, and the editor reads and outlines its
 // parts from outside.
@@ -283,7 +282,7 @@ export function Editor() {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const editsRef = useRef(edits);
   editsRef.current = edits;
-  // The footer's line, and at most one thing to do about it (Undo a direct edit, ask Claude for one that couldn't be
+  // The footer's line, and at most one thing to do about it (Undo a direct edit, ask Codex for one that couldn't be
   // written). Saying anything new drops the offer of the line before.
   const [status, setStatusText] = useState<string | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -300,7 +299,7 @@ export function Editor() {
   const [replyTo, setReplyTo] = useState<Job | null>(null);
   // "Add new object" puts the start of a request in the chat bar (for the picked layer, or the whole site)
   const [chatSeed, setChatSeed] = useState<{ text: string; n: number } | null>(null);
-  // (the chip beside the box shows which layer it goes into; Claude tags the new object and it joins the layers)
+  // (the chip beside the box shows which layer it goes into; Codex tags the new object and it joins the layers)
   const addObject = () => {
     setReplyTo(null);
     setChatSeed((s) => ({ text: "Add ", n: (s?.n ?? 0) + 1 }));
@@ -817,10 +816,10 @@ export function Editor() {
   stepRef.current = step;
 
   // A double-click on a text in Select mode: type over it on the page. The dev server writes the new words into the
-  // source when it finds them exactly once in the part's files; otherwise Claude makes the change (a card either way).
+  // source when it finds them exactly once in the part's files; otherwise Codex makes the change (a card either way).
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  // claude: the person asked for Claude to make it, after the inspector said it couldn't write the words itself
+  // claude: the person asked for Codex to make it, after the inspector said it couldn't write the words itself
   const sendText = useCallback(
     async (edit: TextEdit, claude = false) => {
       setStatus("Saving the text…");
@@ -833,7 +832,7 @@ export function Editor() {
         const out = (await res.json()) as DirectOut;
         if (!out.ok) throw new Error(out.error ?? "The text couldn't be saved");
         if (!out.direct) edit.revert(); // the page shows what the files have
-        if (claude && !out.direct) setStatus(`Sent to Claude: ${out.why ?? "it couldn't be done directly"}`);
+        if (claude && !out.direct) setStatus(`Sent to Codex: ${out.why ?? "it couldn't be done directly"}`);
         else tellDirect(out, "Text saved to the file", setStatus, () => void sendText(edit, true), bump);
       } catch (err) {
         edit.revert();
@@ -998,7 +997,7 @@ export function Editor() {
         out.missing?.length
           ? `Saved, except ${out.missing.join(", ")}`
           : fromCode.length
-            ? `Saved, but the site's code sets ${fromCode.join(", ")}: change it there (ask Claude)`
+            ? `Saved, but the site's code sets ${fromCode.join(", ")}: change it there (ask Codex)`
             : "Saved to files",
       );
       bump();
@@ -1014,7 +1013,7 @@ export function Editor() {
     () => (part && part.id !== "site" ? inheritedFor(part, frameRef.current?.contentDocument) : []),
     [part, visibleKey, sitePath, version, mapN],
   );
-  const blocked = changes ? "Save or reset your live changes first: Claude edits the saved files." : null;
+  const blocked = changes ? "Save or reset your live changes first: Codex edits the saved files." : null;
   // Which of the picked layer's values move nothing on it at this size (asked of the page a moment after the pick, so
   // the pick itself isn't held up; not while its values are being changed live)
   const [inert, setInert] = useState<{ part: string; names: Map<string, Inert> }>({ part: "", names: new Map() });
@@ -1425,7 +1424,7 @@ export function Editor() {
           )}
         </div>
         {leftTab === "layers" && (
-          <button type="button" className={e.addObject} onClick={addObject} title="Describe what to add in the chat below: Claude builds it and it joins the layers">
+          <button type="button" className={e.addObject} onClick={addObject} title="Describe what to add in the chat below: Codex builds it and it joins the layers">
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M8 3v10M3 8h10" />
             </svg>
@@ -1508,7 +1507,6 @@ export function Editor() {
 
       {/* Right: the picked layer's values, then the site's global tokens */}
       <aside className={e.right} aria-label="Properties and AI changes">
-        <Totals finished={jobs.jobs.filter((j) => !active(j)).length} />
         <div className={`${e.tabs} ${e.rightTabs}`} role="tablist">
           {mode === "design" && (
             <button type="button" role="tab" aria-selected={rightShown === "elements"} onClick={() => setRightTab("elements")}>
@@ -1543,7 +1541,7 @@ export function Editor() {
                   ? "Nothing here yet. A change comes here once you keep it or undo it, and stays."
                   : resolvedCount
                     ? "Nothing is waiting for you. The changes you kept or undid are in Resolved."
-                    : "No changes yet. Ask for one in the chat under the site: each change Claude makes shows here, to review, keep or undo."}
+                    : "No changes yet. Ask for one in the chat under the site: each change Codex makes shows here, to review, keep or undo."}
               </p>
             )}
           </div>

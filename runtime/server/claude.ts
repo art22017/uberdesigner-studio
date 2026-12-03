@@ -2,8 +2,9 @@
 // call used.
 
 import { existsSync, mkdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { weigh } from "./savings.ts";
 import { type Answer, parseAnswer } from "./answer.ts";
 import { type Job, procs, type RunRequest, type Usage } from "./jobs.ts";
@@ -16,105 +17,54 @@ export const PART_TIMEOUT_MS = 60 * 60 * 1000;
 export const PROJECT_TIMEOUT_MS = 60 * 60 * 1000;
 
 // Where Claude Code usually lives; CLAUDE_BIN overrides, and a bare "claude" falls back to the PATH
-export const CANDIDATES = [
-  process.env.CLAUDE_BIN,
-  join(homedir(), ".local/bin/claude"),
-  "/opt/homebrew/bin/claude",
-  "/usr/local/bin/claude",
-].filter((p): p is string => !!p);
-export const findClaude = () => CANDIDATES.find((p) => existsSync(p)) ?? "claude";
+export function findClaude(): string {
+  if (process.env.CODEX_BIN) return process.env.CODEX_BIN;
+  if (process.platform === "win32") {
+    const paths = spawnSync("where.exe", ["codex"], { encoding: "utf8" }).stdout?.split(/\r?\n/).filter(Boolean) ?? [];
+    for (const candidate of paths) {
+      if (candidate.toLowerCase().endsWith(".exe")) return candidate;
+      if (candidate.toLowerCase().endsWith(".cmd")) {
+        const script = join(dirname(candidate), "node_modules", "@openai", "codex", "bin", "codex.js");
+        if (existsSync(script)) return script;
+      }
+    }
+  }
+  return "codex";
+}
+export const PROJECT_TOOLS: string[] = [];
+export type CliResult = { result?: string; is_error?: boolean };
+export const usageOf = (_r: CliResult): Usage => ({ input: 0, output: 0, costUsd: 0, seconds: 0, weighted: 0 });
 
-export const PROJECT_TOOLS = [
-  "Read",
-  "Edit",
-  "Write",
-  "Glob",
-  "Grep",
-  "Bash(pnpm add:*)",
-  "Bash(pnpm remove:*)",
-  "Bash(pnpm install:*)",
-  "Bash(pnpm exec tsc:*)",
-  "Bash(ls:*)",
-  "Bash(node --check:*)",
-];
-
-export type CliResult = {
-  type?: string;
-  result?: string;
-  is_error?: boolean;
-  total_cost_usd?: number;
-  duration_ms?: number;
-  num_turns?: number;
-  session_id?: string;
-  usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
-};
-
-export const usageOf = (r: CliResult): Usage => ({
-  input: (r.usage?.input_tokens ?? 0) + (r.usage?.cache_read_input_tokens ?? 0) + (r.usage?.cache_creation_input_tokens ?? 0),
-  output: r.usage?.output_tokens ?? 0,
-  costUsd: r.total_cost_usd ?? 0,
-  seconds: Math.round((r.duration_ms ?? 0) / 100) / 10,
-  turns: r.num_turns,
-  weighted: weigh({ input: r.usage?.input_tokens, cacheWrite: r.usage?.cache_creation_input_tokens, cacheRead: r.usage?.cache_read_input_tokens, output: r.usage?.output_tokens }),
-});
-
-export type StreamEvent = CliResult & {
-  type?: string;
-  event?: { type?: string; content_block?: { type?: string }; delta?: { type?: string; text?: string; thinking?: string } };
-};
-
-// One part call, streamed so the panel can show it thinking and then writing (and how much)
+// Codex JSONL events are intentionally normalized here rather than interpreted as Claude events.
 export async function askPart(prompt: string, r: RunRequest, j: Job, repairing = false): Promise<{ answer: Answer; usage: Usage }> {
-  const args = [
-    "-p", "--safe-mode", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-    "--tools", "", "--system-prompt", withFacts(partSystem(), "Project facts:"), "--model", r.model, "--effort", r.effort,
-  ];
   const cwd = join(tmpdir(), "design-inspector");
   mkdirSync(cwd, { recursive: true });
-  let final: CliResult | null = null;
-  if (j.progress.phase === "preparing") j.progress.phase = "thinking";
+  let answer = "";
+  let usage: Usage = { input: 0, output: 0, costUsd: 0, seconds: 0, weighted: 0 };
+  const started = Date.now();
+  const args = ["exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "-c", `model_reasoning_effort="${r.effort}"`, ...(r.model && r.model !== "default" ? ["--model", r.model] : []), "-"];
+  j.progress.phase = "thinking";
   const out = await exec(findClaude(), args, {
-    cwd,
-    input: prompt,
-    timeout: PART_TIMEOUT_MS,
-    onSpawn: (c) => procs.set(j.id, c),
+    cwd, input: `${withFacts(partSystem(), "Project facts:")}\n\nDo not use tools; answer only from the supplied context.\n\n${prompt}`,
+    timeout: PART_TIMEOUT_MS, onSpawn: (c) => procs.set(j.id, c),
     onLine: (line) => {
-      let ev: StreamEvent;
       try {
-        ev = JSON.parse(line) as StreamEvent;
-      } catch {
-        return;
-      }
-      if (ev.type === "result") final = ev;
-      if (ev.type !== "stream_event" || !ev.event) return;
-      const e = ev.event;
-      if (e.type === "content_block_start" && j.progress.phase !== "fixing") j.progress.phase = e.content_block?.type === "thinking" ? "thinking" : "writing";
-      if (e.type === "content_block_delta") {
-        if (e.delta?.type === "text_delta") {
-          j.progress.written += e.delta.text?.length ?? 0;
-          j.progress.writingSince ??= Date.now();
-        }
+        const ev = JSON.parse(line);
+        if (ev.type === "item.completed" && ev.item?.type === "agent_message") { answer = ev.item.text || ""; j.progress.phase = "writing"; j.progress.written = answer.length; }
+        if (ev.type === "turn.completed" && ev.usage) usage = { ...usage, input: ev.usage.input_tokens || 0, output: ev.usage.output_tokens || 0 };
         j.progress.lastAt = Date.now();
-      }
+      } catch { /* ignore non-JSON output */ }
     },
   });
   procs.delete(j.id);
   if (j.stopped) throw new Error("Stopped. Nothing was changed.");
-  const result = final as CliResult | null;
-  if (!result) {
-    if (out.timedOut) throw new Error(`Claude was still working after ${PART_TIMEOUT_MS / 60000} minutes with no answer, so it was stopped. Nothing was changed.`);
-    throw new Error((out.err.trim() || `Claude Code stopped without an answer (exit code ${out.code ?? "none"}). Nothing was changed.`).slice(0, 400));
-  }
-  if (result.is_error || !result.result) throw new Error(result.result ?? "Claude returned an error");
-  const usage = usageOf(result);
-  try {
-    return { answer: parseAnswer(result.result), usage };
-  } catch (err) {
-    // An answer that isn't valid JSON (a stray quote in a CSS value): ask once more for just the JSON
+  if (out.code !== 0 || !answer) throw new Error((out.err.trim() || `Codex stopped without an answer (exit code ${out.code}).`).slice(0, 400));
+  usage.seconds = Math.round((Date.now() - started) / 100) / 10;
+  usage.weighted = usage.input + usage.output;
+  try { return { answer: parseAnswer(answer), usage }; }
+  catch (err) {
     if (repairing) throw err;
-    const why = err instanceof Error ? err.message : String(err);
-    j.log.push(`Claude's answer wasn't valid JSON (${why}): asking again for the JSON only`);
-    const again = await askPart(`${prompt}\n\nYour last reply to this was not valid JSON (${why}). Reply again with only the JSON object, every string properly escaped.`, r, j, true);
+    const again = await askPart(`${prompt}\n\nReturn valid JSON only, with every string properly escaped.`, r, j, true);
     return { answer: again.answer, usage: addUsage(usage, again.usage) };
   }
 }

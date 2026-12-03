@@ -173,7 +173,6 @@ function Card({ thread: t, number, now, jobs, onOpen }: { thread: Thread; number
   // Weighted the way usage is priced (as the savings counter counts them), raw for changes from before that
   const usage = t.tries.reduce((n, x) => n + (x.usage ? (x.usage.weighted ?? x.usage.input + x.usage.output) : 0), 0);
   // No prices: tokens, and what the change saved against a Claude Code run through the project
-  const saved = t.tries.reduce((n, x) => n + (x.saved ?? 0), 0);
   const tries = t.tries.length > 1 ? ` · ${t.tries.length} tries` : "";
   const ask = at === 0 ? "Original" : (shown ?? j).request;
   const canStep = !active(j) && (t.changed || t.tries.some((x) => x.undone));
@@ -277,7 +276,7 @@ function Card({ thread: t, number, now, jobs, onOpen }: { thread: Thread; number
             </button>
           )}
           <span className={styles.cardCost}>
-            {k(usage)} tokens{saved > 0 ? ` · saved ~${k(saved)}` : ""}
+            {k(usage)} tokens
           </span>
         </div>
       )}
