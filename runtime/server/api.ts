@@ -1,6 +1,7 @@
 // The /__inspector routes: the editor page, the panel's files, and one handler that sends each request to the module
 // that does the work. The list of routes is at the top of core.ts.
 
+import { modelCatalog } from "./models.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve } from "node:path";
@@ -154,6 +155,7 @@ export async function handleInspector(req: IncomingMessage, res: ServerResponse,
     if (req.method === "GET" && url.split("?")[0] === "/__inspector/editor") return serveEditor(res);
     if (req.method === "GET") {
       if (url === "/__inspector/words") return words(res);
+      if (url === "/__inspector/models") return reply(res, 200, { ok: true, ...modelCatalog() });
       if (url === "/__inspector/status") return await status(res);
       if (url.startsWith("/__inspector/sizes")) return sizes(res, url);
       if (url === "/__inspector/jobs")

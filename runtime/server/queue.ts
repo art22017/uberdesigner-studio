@@ -94,7 +94,7 @@ export function startRun(r: RunRequest): Job {
   const latest = r.thread ? threadOf(r.thread).at(-1) : undefined;
   r.model ||= latest?.model ?? "default";
   r.effort ||= latest?.effort ?? "medium";
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(r.model) || !/^(low|medium|high|xhigh|max)$/.test(r.effort)) throw new Error("Bad model or effort");
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(r.model) || !/^(none|minimal|low|medium|high|xhigh|max|ultra)$/.test(r.effort)) throw new Error("Bad model or effort");
   // A refinement continues its card: same part and kind, and the earlier tries (what was asked, what Claude did) as
   // context, so "make it more like ice" means something
   const earlier = r.thread ? threadOf(r.thread) : [];

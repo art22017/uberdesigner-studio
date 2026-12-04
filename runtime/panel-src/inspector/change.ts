@@ -25,8 +25,6 @@ import type { Job, Jobs, Mode } from "./jobs";
 //   it lists exactly that instead; you tick what to allow and run it again, still as one call.
 // - "Whole site" runs Claude Code as an agent across the project, under a budget you pick, and runs alone.
 
-export const MODELS = [{ id: "default", label: "Codex default" }];
-export const EFFORTS = ["low", "medium", "high"];
 export const BUDGETS = [0.5, 1, 2, 5, 0];
 export const FIXED_TOKENS = 3000; // every part run: the endpoint's instructions plus what Claude Code adds (measured 2026-11-12)
 export const BYTES_PER_TOKEN = 3.6;

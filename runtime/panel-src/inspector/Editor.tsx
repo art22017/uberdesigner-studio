@@ -294,7 +294,14 @@ export function Editor() {
   const bump = useCallback(() => setVersion((v) => v + 1), []);
   const [siteSet, setSiteSet] = useState<Record<string, string>>({});
   const [sitePath, setSitePath] = useState(START_PATH);
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<Settings>(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem("uberdesigner.codex.settings") || "null");
+      if (s && typeof s.model === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(s.model) && /^(none|minimal|low|medium|high|xhigh|max|ultra)$/.test(s.effort)) return { ...DEFAULT_SETTINGS, model: s.model, effort: s.effort };
+    } catch { /* storage may be unavailable */ }
+    return DEFAULT_SETTINGS;
+  });
+  useEffect(() => { try { localStorage.setItem("uberdesigner.codex.settings", JSON.stringify(settings)); } catch { /* nonessential */ } }, [settings]);
   const [manual, setManual] = useState<string[] | null>(null);
   const [replyTo, setReplyTo] = useState<Job | null>(null);
   // "Add new object" puts the start of a request in the chat bar (for the picked layer, or the whole site)

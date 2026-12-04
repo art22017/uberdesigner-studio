@@ -22,7 +22,7 @@ To use it in [bb](https://getbb.app/), open the site's folder in bb, choose Code
 
 ## How AI changes work
 
-A part change sends the selected code and instructions to a separate `codex exec` process and applies its structured response. A whole-site change runs Codex with unrestricted local access and no approval prompts. Codex uses its configured default model and account; the effort selector is sent to Codex. The original Claude-specific spending limit is not available in this fork. Review changes and use History to restore them if needed.
+A part change sends the selected code and instructions to a separate `codex exec` process and applies its structured response. A whole-site change runs Codex with unrestricted local access and no approval prompts. The model selector reads visible models and their supported reasoning efforts from the installed Codex model catalog. You can also use the model from Codex settings or enter an exact model ID. Model and effort selections are remembered in the browser. If the saved catalog is missing, open Codex to refresh it or enter a model ID manually. The original Claude-specific spending limit is not available in this fork. Review changes and use History to restore them if needed.
 
 The original Claude benchmark does not establish token savings for Codex. Your Codex configuration and enabled integrations can affect how a run behaves. Direct editing does not require Codex.
 

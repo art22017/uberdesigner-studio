@@ -1,3 +1,4 @@
+import { ModelPicker } from "./ModelPicker";
 import { api } from "./api";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isPickedObject, kindOf, type Part } from "./parts";
@@ -8,8 +9,6 @@ import { active, k, type ContextItem, type Job, type Jobs } from "./jobs";
 import { pageFacts,
   BYTES_PER_TOKEN,
   CODE_FILE,
-  EFFORTS,
-  MODELS,
   changesOf,
   modeOf,
   optionsFor,
@@ -129,7 +128,7 @@ export function ChatBar({ part, jobs, settings, onSettings, manual, onManual, re
   const estimate = manual ? tokensFor(part, request, files, sizes) : (preview?.tokens ?? tokensFor(part, request, files, sizes));
   const runningCount = jobs.jobs.filter((j) => j.state === "running").length;
   const willQueue = (!!job && active(job)) || runningCount >= jobs.max || jobs.jobs.some((j) => j.mode === "project" && active(j));
-  const canRun = claude.ready && !!request.trim() && !blocked && (siteWide || files.length > 0);
+  const canRun = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(settings.model) && claude.ready && !!request.trim() && !blocked && (siteWide || files.length > 0);
   const toggle = (f: string) => onManual((m) => ((m ?? part.edit).includes(f) ? (m ?? part.edit).filter((x) => x !== f) : [...(m ?? part.edit), f]));
 
   const send = async () => {
@@ -244,20 +243,7 @@ export function ChatBar({ part, jobs, settings, onSettings, manual, onManual, re
           </button>
         </div>
         <div className={e.chatMeta}>
-          <select value={settings.model} onChange={(ev) => onSettings({ ...settings, model: ev.target.value })} aria-label="Model">
-            {MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-          <select value={settings.effort} onChange={(ev) => onSettings({ ...settings, effort: ev.target.value })} aria-label="Effort">
-            {EFFORTS.map((x) => (
-              <option key={x} value={x}>
-                {x[0].toUpperCase() + x.slice(1)} effort
-              </option>
-            ))}
-          </select>
+          <ModelPicker settings={settings} onSettings={onSettings} />
           {!siteWide && (
             <button
               type="button"
