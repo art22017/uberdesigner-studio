@@ -196,7 +196,7 @@ export function ChatBar({ part, jobs, settings, onSettings, manual, onManual, re
           )}
           {claude.ready && siteWide && (
             <p className={styles.hintBox}>
-              Codex can read and edit project files and run commands within its configured sandbox. There is no spending limit in this editor; review the resulting changes in History.
+              Codex can read and edit project files and run commands without a sandbox or approval prompts. It can access files and run commands on this computer. There is no spending limit in this editor; review changes in History.
             </p>
           )}
         </div>

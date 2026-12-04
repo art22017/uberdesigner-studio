@@ -20,13 +20,9 @@ Restart Codex so it discovers the skill. Open your site's folder with Codex, the
 
 To use it in [bb](https://getbb.app/), open the site's folder in bb, choose Codex as the agent and make the same request. The editor uses the Codex CLI on the machine that runs the site server. This is not a native bb plugin.
 
-## Current limitation
-
-The whole-site mode requires a working Codex workspace-write sandbox. On the Windows development machine used for this fork, the sandbox runtime provisioning service was unavailable; the whole-site run could not edit files. Part changes were tested with the real Codex CLI, and server editing and history were tested with a mock CLI. Treat whole-site mode as experimental until it has been verified on your machine.
-
 ## How AI changes work
 
-A part change sends the selected code and instructions to a separate `codex exec` process and applies its structured response. A whole-site change runs Codex with workspace-write sandbox access. Codex uses its configured default model and account; the effort selector is sent to Codex. The original Claude-specific spending limit is not available in this fork. Review changes and use History to restore them if needed.
+A part change sends the selected code and instructions to a separate `codex exec` process and applies its structured response. A whole-site change runs Codex with unrestricted local access and no approval prompts. Codex uses its configured default model and account; the effort selector is sent to Codex. The original Claude-specific spending limit is not available in this fork. Review changes and use History to restore them if needed.
 
 The original Claude benchmark does not establish token savings for Codex. Your Codex configuration and enabled integrations can affect how a run behaves. Direct editing does not require Codex.
 

@@ -35,7 +35,7 @@ export async function runProject(j: Job, r: RunRequest) {
   j.eta = predict(r.model, "project", 0);
   const context = r.part && r.part !== "Whole site" ? `The owner picked this part on the page: ${r.part}.\nWhat the build prompt says about it:\n${r.prompt}\n\n` : "";
   const prompt = `${context}Request:\n${r.request.trim()}`;
-  const args = ["exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write", "-c", `model_reasoning_effort="${r.effort}"`, ...(r.model && r.model !== "default" ? ["--model", r.model] : []), ...(r.session ? ["resume", r.session] : []), "-"];
+  const args = ["exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "-c", `model_reasoning_effort="${r.effort}"`, ...(r.model && r.model !== "default" ? ["--model", r.model] : []), ...(r.session ? ["resume", r.session] : []), "-"];
   let summary = "";
   let completed = false;
   const started = Date.now();

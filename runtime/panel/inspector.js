@@ -14046,7 +14046,7 @@ function sc({ part: e, jobs: t, settings: n, onSettings: r, manual: i, onManual:
 				}),
 				S.ready && f && /* @__PURE__ */ (0, P.jsx)("p", {
 					className: V.hintBox,
-					children: "Codex can read and edit project files and run commands within its configured sandbox. There is no spending limit in this editor; review the resulting changes in History."
+					children: "Codex can read and edit project files and run commands without a sandbox or approval prompts. It can access files and run commands on this computer. There is no spending limit in this editor; review changes in History."
 				})
 			]
 		}), /* @__PURE__ */ (0, P.jsxs)("div", {
