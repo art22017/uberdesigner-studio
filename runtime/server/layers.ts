@@ -98,7 +98,7 @@ export async function keepLayer(def: PickedLayer): Promise<Kept> {
       group: parent?.group ?? "Site",
       ...(parent ? { parent: parent.id } : {}),
       ...(def.kind && KINDS.includes(def.kind) ? { kind: def.kind } : {}),
-      prompt: [{ where: "Picked in the editor", text: plainWords(def.words ?? "").slice(0, 200) || label }],
+      prompt: [{ where: "Picked in the editor", text: JSON.stringify({ label, words: plainWords(def.words ?? "").slice(0, 200), tag: def.tag, classes: def.classes, media: def.src || "" }) }],
       tokens: (def.tokens ?? []).filter((t) => typeof t === "string" && known.has(t)),
       files: parent?.files ?? anchor?.files ?? [],
       edit: parent?.edit ?? anchor?.edit ?? [],

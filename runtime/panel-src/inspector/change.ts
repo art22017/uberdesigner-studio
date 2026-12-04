@@ -1,3 +1,5 @@
+import { modeOf, selectedContext } from "./run-mode";
+export { modeOf } from "./run-mode";
 import { rememberBefore, sitePage } from "./observe";
 import { rulesFor, type RuleRef } from "./pageRules";
 
@@ -16,7 +18,7 @@ export function pageFacts(partId: string): { rules: RuleRef[] } | undefined {
 import { api } from "./api";
 import { useEffect, useState } from "react";
 import { EXTRA_FILES, type Part } from "./parts";
-import type { Job, Jobs, Mode } from "./jobs";
+import type { Job, Jobs } from "./jobs";
 
 // Asking Claude for a change, shared by the chat bar (where you type it) and the part's "Latest change" block (where a
 // change that needs a package or another file is allowed and run again):
@@ -44,7 +46,6 @@ export const DEFAULT_SETTINGS: Settings = { model: "default", effort: "medium", 
 export const promptText = (part: Part) =>
   [...part.prompt.map((r) => `${r.where}: ${r.text}`), ...(part.note ? [part.note] : [])].join("\n");
 
-export const modeOf = (part: Part): Mode => (part.id === "site" ? "project" : "part");
 
 // This part's changes, newest first (Whole site: every whole-project change)
 export const changesOf = (part: Part, jobs: Jobs) =>
@@ -62,7 +63,7 @@ type Run = {
 
 // Queue a change. Returns the hand-picked files as they should be after it (allowed files join them).
 export async function startChange({ part, request, continuing, settings, manual, extras = NO_EXTRAS, jobs }: Run): Promise<string[] | null> {
-  const mode = modeOf(part);
+  const mode = modeOf(part, manual);
   if (mode === "part") rememberBefore(part.id); // how the part looks now, to compare once the change is on the page
   const sendFiles = manual ? [...new Set([...manual, ...extras.files])] : null;
   const res = await api("/__inspector/run", {
@@ -71,9 +72,9 @@ export async function startChange({ part, request, continuing, settings, manual,
     body: JSON.stringify({
       mode,
       part: part.label,
-      prompt: promptText(part),
+      prompt: [promptText(part), ...(mode === "project" && part.id !== "site" ? [selectedContext(part, sitePage()?.location?.pathname || "/")] : [])].join("\n\n"),
       request,
-      partId: mode === "part" ? part.id : undefined,
+      partId: part.id !== "site" ? part.id : undefined,
       page: mode === "part" && !sendFiles ? pageFacts(part.id) : undefined,
       files: mode === "part" ? (sendFiles ?? undefined) : undefined,
       alsoFiles: mode === "part" && !manual && extras.files.length ? extras.files : undefined,

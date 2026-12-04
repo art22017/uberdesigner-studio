@@ -511,3 +511,21 @@ test("several elements of one kind are kept as one layer, by the address they sh
   // without "several", an object with no place given is still refused
   assert.equal((await post("/__inspector/layer", { id: "pick-many2", label: "x", anchor: "hero", selector: "[data-dm='hero'] > h1", path: [], tag: "h1", classes: "", words: "" })).status, 400);
 });
+
+
+test("a picked element with no mapped source can run project discovery and keeps its card association", async () => {
+  const id = "pick-orphan1";
+  const kept = await post("/__inspector/layer", { id, label: "Unmapped headline", kind: "text", anchor: "@page", selector: "body > section:nth-of-type(1) > h1:nth-of-type(1)", path: [{tag:"section",nth:1,of:1},{tag:"h1",nth:1,of:1}], tag: "h1", classes: "headline", words: h1Of() });
+  assert.equal(kept.status, 200, kept.text);
+  writeFileSync(join(CAPTURE, "answer.json"), JSON.stringify({summary:"Selection inspected.",edits:[],create:[]}));
+  const started = await post("/__inspector/run", {mode:"project",part:"Unmapped headline",partId:id,prompt:"Selected element on /other-page/: body > section > h1",request:"Inspect the selected headline.",model:"default",effort:"low"});
+  assert.equal(started.status,200,started.text);
+  assert.equal(started.data.job.partId,id);
+  for(let i=0;i<100;i++) {
+    await sleep(100);
+    const job=await jobNow(started.data.job.id);
+    if(job.state === "error") assert.fail(job.error);
+    if(job.state === "done") { assert.equal(job.partId,id); return; }
+  }
+  assert.fail("source discovery did not finish");
+});

@@ -128,7 +128,7 @@ export function startRun(r: RunRequest): Job {
     started: Date.now(),
     log: [],
     progress: { phase: r.mode === "project" ? "working" : "preparing", written: 0, lastAt: Date.now() },
-    partId: r.mode === "project" ? undefined : r.partId,
+    partId: r.partId,
   };
   jobs.push(j);
   requests.set(j.id, r);

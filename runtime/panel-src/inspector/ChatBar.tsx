@@ -47,8 +47,10 @@ const MAX_ROWS = 6;
 const ASK_NAME = 24; // letters of a layer's name the box's question has room for on one line
 
 export function ChatBar({ part, jobs, settings, onSettings, manual, onManual, replyTo, onReplyTo, blocked, onWholeSite, seed, onExplore }: Props) {
-  const mode = modeOf(part);
+  const mode = modeOf(part, manual);
   const siteWide = mode === "project";
+  const sourceSearch = siteWide && part.id !== "site";
+  const wholeSite = part.id === "site";
   const [request, setRequest] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [details, setDetails] = useState(false);
@@ -147,7 +149,7 @@ export function ChatBar({ part, jobs, settings, onSettings, manual, onManual, re
 
   const placeholder = replyTo
     ? "Your reply"
-    : siteWide
+    : wholeSite
       ? "What should change across the site?"
       : // A long name (an object named by its own words) is already on the chip beside the box: one line asks the rest
         part.label.length > ASK_NAME
@@ -215,13 +217,13 @@ export function ChatBar({ part, jobs, settings, onSettings, manual, onManual, re
           <button
             type="button"
             className={e.target}
-            data-site={siteWide}
-            onClick={siteWide ? undefined : onWholeSite}
-            title={siteWide ? "Changes across the whole site. Pick a layer to change just that part." : "Change the whole site instead"}
+            data-site={wholeSite}
+            onClick={wholeSite ? undefined : onWholeSite}
+            title={wholeSite ? "Changes across the whole site. Pick a layer to change just that part." : "Change the whole site instead"}
           >
-            {!siteWide && <LayerIcon kind={kindOf(part, null)} />}
+            {!wholeSite && <LayerIcon kind={kindOf(part, null)} />}
             <span>{part.label}</span>
-            {!siteWide && <i aria-hidden="true">×</i>}
+            {!wholeSite && <i aria-hidden="true">×</i>}
           </button>
           <textarea
             ref={input}
@@ -272,6 +274,8 @@ export function ChatBar({ part, jobs, settings, onSettings, manual, onManual, re
             <span>Explore 500+ Prompts</span>
           </button>
         </div>
+        {sourceSearch && <p className={styles.phone}>This element isn't mapped yet. Codex will find its source in the project.</p>}
+        {!siteWide && !files.length && <p className={styles.phone}>Select a source file, or return to automatic selection.</p>}
         {blocked && <p className={styles.phone}>{blocked}</p>}
         {error && <p className={styles.error}>{error}</p>}
       </div>

@@ -214,9 +214,9 @@ export function describe(el: Element, kind: PartKind): { part: Part; facts: Fact
   const label = nameOf(el, kind);
   const media = el.localName === "img" || el.localName === "video" ? el : el.querySelector("img, video");
   const id = idOf(address.selector);
-  const home = inLayer && within ? { group: within.group, parent: within.id, files: within.files, edit: within.edit } : { group: "Site", files: [], edit: [] };
+  const home = within ? { group: within.group, parent: within.id, files: within.files, edit: within.edit } : { group: "Site", files: [], edit: [] };
   return {
-    part: { id, label, ...home, kind, prompt: [{ where: "Picked in the editor", text: label }], tokens: [], targets: [{ selector: address.selector }] },
+    part: { id, label, ...home, kind, prompt: [{ where: "Picked in the editor", text: JSON.stringify({ label, tag: el.localName, classes: el.getAttribute("class") || "", media: media?.getAttribute("src") || media?.getAttribute("data-src") || "" }) }], tokens: [], targets: [{ selector: address.selector }] },
     facts: { id, anchor: inLayer && anchorId ? anchorId : PAGE, which: address.which, path: address.path, tag: el.localName, classes: el.getAttribute("class") ?? "", words: (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 200), src: media?.getAttribute("src") ?? media?.getAttribute("data-src") ?? "" },
   };
 }
