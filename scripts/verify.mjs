@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { buildConfig, detectStack } from "../runtime/server/adapters.ts";
 // design-map step 5: check the map against the project. No tokens spent.
 //   node verify.mjs <project> [--no-typecheck]
 // Errors: missing files or tokens, parts not tagged in the code, a selector address that can't be used, undescribed or unlabelled tokens, inspector not wired, typecheck.
@@ -249,10 +250,10 @@ if (!map.facts?.length) warnings.push("no facts: Claude won't be told where thin
 if (map.parts.some((p) => p.id === "site")) errors.push(`part id "site" is reserved for Whole site`);
 
 // --- wiring: the tool folder, and for Vite the config that loads it
-for (const f of ["server/core.ts", "server/slices.ts", "server/adapters.ts", htmlSite ? "server/serve.ts" : "server/vite-plugin.ts", "panel/inspector.js", "panel/inspector.css"]) {
+for (const f of ["server/core.ts", "server/slices.ts", "server/adapters.ts", detectStack(dir).attach === "standalone" ? "server/serve.ts" : "server/vite-plugin.ts", "panel/inspector.js", "panel/inspector.css"]) {
   if (!existsSync(join(dir, ".inspector", "tool", f))) errors.push(`uberdesigner studio isn't installed: .inspector/tool/${f} is missing (run apply)`);
 }
-if (!htmlSite) {
+if (detectStack(dir).attach === "vite-plugin") {
   const vc = ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"].find((f) => existsSync(join(dir, f)));
   if (!vc || !read(dir, vc).includes(".inspector/tool/server/vite-plugin.ts")) errors.push("the vite config doesn't load uberdesigner studio (run apply)");
 }
@@ -267,6 +268,10 @@ if (sentSizes.length) {
   ok.push(`a part's change sends ~${(sorted[Math.floor(sorted.length / 2)] / 3600).toFixed(1)}k tokens of code (median; largest ~${(sorted[sorted.length - 1] / 3600).toFixed(1)}k)`);
 } else if (!slices) warnings.push("couldn't load the runtime's context picker (Node 23.6+ needed), so request sizes weren't measured");
 
+if (!args.includes("--no-typecheck") && buildConfig(dir)) {
+  const { ensureBuild } = await import("../runtime/server/build.ts");
+  try { await ensureBuild(dir); ok.push("configured build passes"); } catch (e) { errors.push(String(e.message)); }
+}
 // --- check: the project typecheck, or for HTML sites a parse of the inline scripts
 if (!args.includes("--no-typecheck") && htmlSite) {
   const bad = [];
@@ -280,7 +285,7 @@ if (!args.includes("--no-typecheck") && htmlSite) {
   if (bad.length) errors.push(`scripts don't parse:\n${bad.join("\n")}`);
   else ok.push("scripts parse");
 }
-if (!args.includes("--no-typecheck") && !htmlSite) {
+if (!args.includes("--no-typecheck") && !htmlSite && !buildConfig(dir)) {
   const tsc = join(dir, "node_modules/.bin/tsc");
   // A root tsconfig made only of references (create-vite's: files: [] + references) checks nothing with -p: build the
   // referenced projects instead, as the project's own build does (tsc -b)

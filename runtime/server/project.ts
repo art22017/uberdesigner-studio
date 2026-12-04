@@ -1,12 +1,14 @@
 // A whole-site change: Claude Code works as an agent in the project (reads, edits, adds packages, typechecks),
 // streaming its steps.
 
+import { ensureBuild } from "./build.ts";
+import { ROOT } from "./site.ts";
 import { type CliResult, findClaude, PROJECT_TIMEOUT_MS, PROJECT_TOOLS, usageOf } from "./claude.ts";
 import { learn, predict } from "./estimates.ts";
 import { markPoint, recordOutside } from "./history.ts";
 import { type Job, procs, type RunRequest } from "./jobs.ts";
 import { designSnapshot, syncMap, touchMap } from "./map-store.ts";
-import { PROJECT_SYSTEM } from "./prompts.ts";
+import { projectSystem } from "./prompts.ts";
 import { editableFiles, exec, readSite, rel, withFacts } from "./site.ts";
 
 export function describeTool(name: string, input: Record<string, unknown>): string {
@@ -40,7 +42,7 @@ export async function runProject(j: Job, r: RunRequest) {
   let completed = false;
   const started = Date.now();
   const out = await exec(findClaude(), args, {
-    input: `${withFacts(PROJECT_SYSTEM, "Where things are in this project:")}\n\n${prompt}`,
+    input: `${withFacts(projectSystem(), "Where things are in this project:")}\n\n${prompt}`,
     timeout: PROJECT_TIMEOUT_MS, onSpawn: (c) => procs.set(j.id, c),
     onLine: (line) => {
       j.progress.lastAt = Date.now(); j.progress.phase = "working";
@@ -57,6 +59,7 @@ export async function runProject(j: Job, r: RunRequest) {
   if (j.stopped) throw new Error("Stopped. Changes made so far can be undone in History.");
   if (out.code !== 0 || !completed) throw new Error((out.err.trim() || `Codex stopped without a result (exit code ${out.code}).`).slice(0, 400));
   j.summary = summary;
+  await ensureBuild(ROOT);
   const kept = syncMap(designBefore, editableFiles(), { request: j.request });
   if (kept.length) j.log.push(`Layers kept in step: ${kept.join("; ")}`);
   if (readSite("inspector.map.json") !== mapBefore) {

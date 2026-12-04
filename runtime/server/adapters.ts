@@ -1,23 +1,37 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { resolve, relative, isAbsolute, join } from "node:path";
 
 // What the core needs to know about a site's stack. Everything stack-neutral (changes, history, Claude Code runs,
 // context, the API) lives in the modules core.ts lists; an adapter only says how this kind of site is checked, whether it takes
 // packages, and how the panel attaches. A new stack is a new entry here plus its attach (see vite-plugin.ts, serve.ts).
 
-export type StackId = "vite-react" | "html-static" | "html-server";
+export type StackId = "vite-react" | "html-static" | "html-server" | "custom-build";
 
 export type Adapter = {
   id: StackId;
   label: string;
   packages: boolean; // can a change install npm packages?
-  check: "tsc" | "syntax"; // what runs after a change: the typecheck, or a syntax check of the scripts
+  check: "tsc" | "syntax" | "build"; // what runs after a change: the typecheck, or a syntax check of the scripts
   attach: "vite-plugin" | "standalone"; // how the panel reaches the page
   hotUpdates: boolean; // the dev server swaps changed modules into the open page; whether code already running took the change can't be told
   start: string; // what the person runs to open the site with the inspector
 };
 
+export type BuildConfig = { command: string[]; publicDir: string; sourceDirs: string[]; inputs: string[]; exclude: string[] };
+export function buildConfig(root: string): BuildConfig | null {
+  const path = join(root, "inspector.build.json");
+  if (!existsSync(path)) return null;
+  const c = JSON.parse(readFileSync(path, "utf8"));
+  const paths = (value: unknown, name: string): string[] => {
+    if (!Array.isArray(value) || !value.length || value.some(x => typeof x !== "string")) throw new Error(`inspector.build.json: ${name} must be a nonempty string array`);
+    for (const p of value) { const r = relative(root, resolve(root, p)); if (isAbsolute(p) || r === ".." || r.startsWith(".." + (process.platform === "win32" ? "\\" : "/"))) throw new Error(`inspector.build.json: ${name} must stay inside the project`); }
+    return value.map(p => p.replace(/\\/g, "/").replace(/\/$/, ""));
+  };
+  if (!Array.isArray(c.command) || !c.command.length || c.command.some((x: unknown) => typeof x !== "string" || !x)) throw new Error("inspector.build.json: command must be an executable and arguments");
+  return { command: c.command, publicDir: paths([c.publicDir], "publicDir")[0], sourceDirs: paths(c.sourceDirs, "sourceDirs"), inputs: paths(c.inputs, "inputs"), exclude: c.exclude?.length ? paths(c.exclude, "exclude") : [] };
+}
 const ADAPTERS: Record<StackId, Adapter> = {
+  "custom-build": { id: "custom-build", label: "Configured static build", packages: true, check: "build", attach: "standalone", hotUpdates: false, start: "node .inspector/tool/server/serve.ts" },
   "vite-react": {
     id: "vite-react",
     label: "Vite + React",
@@ -69,7 +83,7 @@ const hasBuildTool = (root: string) => existsSync(join(root, "package.json")) &&
 // AI builder often names it after the site: coffee-shop.html), else the biggest page there; then the same in a folder
 // a small server sends its pages from (public/, static/…). Null when there's no page, or the site has a build step.
 export function htmlEntry(root: string): string | null {
-  if (hasBuildTool(root)) return null;
+  if (buildConfig(root) || hasBuildTool(root)) return null;
   for (const sub of STATIC_DIRS) {
     const dir = join(root, sub);
     if (!existsSync(dir) || !statSync(dir).isDirectory()) continue;
@@ -101,6 +115,8 @@ export function siteServer(root: string): { command: string; args: string[]; lab
 
 // Where the site's pages are served from, relative to its folder ("" for the folder itself)
 export const staticDir = (root: string) => {
+  const configured = buildConfig(root);
+  if (configured) return configured.publicDir;
   const entry = htmlEntry(root);
   return entry && entry.includes("/") ? entry.slice(0, entry.lastIndexOf("/")) : "";
 };
@@ -137,8 +153,10 @@ const VITE_CONFIGS = ["vite.config.ts", "vite.config.mts", "vite.config.js", "vi
 // (scripts/lib.mjs requireSupported); detectStack below stays forgiving for a site that already has the inspector.
 // Supported: Vite + React (a vite config and React among the packages), and sites with no build step (an HTML page).
 export function stackSupport(root: string): { ok: true; adapter: Adapter } | { ok: false; found: string; why: string } {
+  if (buildConfig(root)) return { ok: true, adapter: ADAPTERS["custom-build"] };
   const pkg = readPkg(root);
   const d = deps(pkg);
+  if (!("vite" in d) && !FRAMEWORKS.some(([n]) => n in d) && !BUNDLERS.some(([n]) => n in d) && (pkg?.scripts?.build || Object.keys(d).some(k => k.startsWith("@babel/")) || existsSync(join(root, "scripts/build-site-js.cjs")))) return { ok: false, found: "custom build", why: "this site has a build step: configure inspector.build.json (command, publicDir, sourceDirs, inputs, exclude) before installing" };
   const framework = FRAMEWORKS.find(([name]) => name in d);
   if (framework) return { ok: false, found: framework[1], why: `this is a ${framework[1]} site (package "${framework[0]}")` };
   if ("vite" in d) {
@@ -151,12 +169,14 @@ export function stackSupport(root: string): { ok: true; adapter: Adapter } | { o
   }
   const bundler = BUNDLERS.find(([name]) => name in d);
   if (bundler) return { ok: false, found: bundler[1], why: `this site is built with ${bundler[1]} (package "${bundler[0]}")` };
+  if ([root, join(root, "src")].some(d => existsSync(d) && readdirSync(d).some(f => /\.jsx$/.test(f)))) return { ok: false, found: "React JSX with a custom build", why: "JSX sources require inspector.build.json so source edits are rebuilt before preview" };
   if (htmlEntry(root)) return { ok: true, adapter: siteServer(root) ? ADAPTERS["html-server"] : ADAPTERS["html-static"] };
   if (pkg) return { ok: false, found: "a package.json with no known build tool", why: "it has a package.json but no Vite, and no HTML page at its top or in public/, static/, www/ or site/" };
   return { ok: false, found: "no site", why: "there's no package.json and no HTML page here" };
 }
 
 export function detectStack(root: string): Adapter {
+  if (buildConfig(root)) return ADAPTERS["custom-build"];
   const pkg = join(root, "package.json");
   if (existsSync(pkg) && "vite" in deps(readPkg(root))) return ADAPTERS["vite-react"];
   if (htmlEntry(root)) return siteServer(root) ? ADAPTERS["html-server"] : ADAPTERS["html-static"];

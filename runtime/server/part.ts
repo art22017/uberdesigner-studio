@@ -1,6 +1,8 @@
 // A change to one part, start to finish: what is sent (the part's context and values), the call, the answer applied,
 // the check (typecheck or script parse) with one fix call, the map kept in step, and the version recorded.
 
+import { buildConfig } from "./adapters.ts";
+import { ensureBuild } from "./build.ts";
 import { scriptsIn } from "./script-check.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,6 +39,7 @@ export function cssErrors(files: string[], before: Map<string, string>): string 
 // to fix). TypeScript projects: the typecheck. Sites with no build step: a syntax check of every script in the touched
 // files (inline <script> blocks in HTML, and .js files).
 export async function typeErrors(files: string[]): Promise<string> {
+  if (buildConfig(ROOT)) { try { await ensureBuild(ROOT); return ""; } catch (e) { return e instanceof Error ? e.message : String(e); } }
   if (!hasTsconfig()) return scriptErrors(files);
   const r = await pnpm(["exec", "tsc", "--noEmit", "-p", "."]);
   if (r.code === 0) return "";

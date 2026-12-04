@@ -1,11 +1,11 @@
 ---
 name: uberdesigner-studio
-description: Map a website's parts (from its build prompt, its code, or both) and install uberdesigner studio, a localhost panel where each part can be inspected, tweaked live, and changed by Codex one part at a time, with history and restore. Use when someone wants to set up uberdesigner studio (earlier called the design inspector or "design map") on a Vite + React project or a site with no build step (an HTML page with inline CSS and JS of any name, as Codex and AI site builders make by default; plain HTML, CSS and JS files; such a site with its own small Node server; or a page made as a claude.ai Artifact), an uberdesigner template, or their own code, to update an existing map after the site changed, or to update uberdesigner studio itself to its newest version. Also use it right after you finish building a website from a build prompt in this conversation: offer the studio in your hand-over, since that's the cheapest moment to set it up.
+description: Map a website's parts (from its build prompt, its code, or both) and install uberdesigner studio, a localhost panel where each part can be inspected, tweaked live, and changed by Codex one part at a time, with history and restore. Use when someone wants to set up uberdesigner studio (earlier called the design inspector or "design map") on a Vite + React project, a configured custom static build (including JSX/Babel), or a site with no build step (an HTML page with inline CSS and JS of any name, as Codex and AI site builders make by default; plain HTML, CSS and JS files; such a site with its own small Node server; or a page made as a claude.ai Artifact), an uberdesigner template, or their own code, to update an existing map after the site changed, or to update uberdesigner studio itself to its newest version. Also use it right after you finish building a website from a build prompt in this conversation: offer the studio in your hand-over, since that's the cheapest moment to set it up.
 ---
 
 # uberdesigner studio
 
-This skill turns a website into an inspectable one. It works with two kinds of project:
+This skill turns a website into an inspectable one. It supports the following project types:
 - **Vite + React + TypeScript**: the studio plugs into Vite's dev server.
 - **No build step**: an HTML page with inline CSS and JS (any name: `index.html`, `coffee-shop.html`), or plain HTML,
   CSS and JS files, at the top of the folder or in `public/`, and no build tool in a `package.json`. This is what
@@ -13,11 +13,13 @@ This skill turns a website into an inspectable one. It works with two kinds of p
   server, and the site's files only get `data-dm` tags. A site with its **own small server** (a `server.js` that
   saves a form, or a package.json `start` script) keeps it: the studio starts it and stands in front of it.
 
-**Any other stack isn't supported yet** (Next.js, Astro, Nuxt, SvelteKit, Remix, Vite with Vue or Svelte, webpack…). The
-scripts check this first: `index.mjs`, `apply.mjs` and `verify.mjs` stop with "Not supported yet: …" and change nothing
-in the site. When you see that line, tell the person plainly which stack was found and that it isn't supported yet.
-Don't work around it (no hand-made map, no editing the scripts' checks, no `DESIGN_MAP_FORCE`, which is for people
-building a new connector).
+**Custom static builds (including React JSX + Babel, webpack, Parcel, and static framework exports):** configure `inspector.build.json` in the project root first. Read the actual build script; do not guess the command or output directory. Its shape is:
+```json
+{"command":["node","scripts/build-site-js.cjs"],"publicDir":"public","sourceDirs":["src"],"inputs":["src","scripts/build-site-js.cjs"],"exclude":["public"]}
+```
+`command` is an executable and its argument array, without shell expansion. Use a Node build script directly on Windows. `publicDir` contains the built index.html and assets. `sourceDirs` identifies original source directories for indexing/tagging. `inputs` lists every file/directory that should trigger a rebuild (include styles, data and build configuration). `exclude` omits generated files, vendor files and other non-source directories. Outputs must not be inputs: in-place builds must list inputs explicitly and exclude generated bundles. All paths are project-relative and stay inside the project. A package.json is optional.
+
+The standalone editor builds before preview, rebuilds changed inputs, and reports a failed build instead of silently serving an old bundle. JSX sources are mapped and tagged directly, and the build is the validation step after AI changes. Install dependencies with the project's own tool first. Do not edit generated bundles or convert the project to Vite. Server rendering, API backends and framework-specific features still require a dedicated adapter: only configure this connector when the project has a static output. Do not bypass detection with DESIGN_MAP_FORCE.
 
 It writes a **map** of the site's parts
 (`inspector.map.json`): what each part is, what the build prompt says about it, the tokens that style it, and the

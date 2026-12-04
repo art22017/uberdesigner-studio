@@ -11,21 +11,23 @@
 // A page made as a claude.ai Artifact gets a stand-in for window.claude that says its claude.ai features (shared data,
 // sign-in) aren't available here, which every such page is written to handle.
 
+import { ensureBuild } from "./build.ts";
 import { createServer, request, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import { extname, join, normalize, relative, resolve } from "node:path";
-import { htmlEntry, siteServer, staticDir } from "./adapters.ts";
+import { buildConfig, htmlEntry, siteServer, staticDir } from "./adapters.ts";
 import { allowRequest, handleInspector, isOwnWrite, mapCheckLine, markStale, panelTags, start, toStudio } from "./core.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..");
 const args = process.argv.slice(2);
 const PORT = Number(args.includes("--port") ? args[args.indexOf("--port") + 1] : process.env.PORT ?? 5310);
 
-const ENTRY = htmlEntry(ROOT) ?? "index.html"; // the first page, relative to the site's folder
+const BUILD = buildConfig(ROOT);
+const ENTRY = BUILD ? join(BUILD.publicDir, "index.html") : htmlEntry(ROOT) ?? "index.html"; // the first page, relative to the site's folder
 const STATIC = staticDir(ROOT); // where the pages are sent from: "" (the folder itself) or "public" and the like
-const SITE = siteServer(ROOT); // the site's own server, if it has one
+const SITE = BUILD ? null : siteServer(ROOT); // the site's own server, if it has one
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -259,11 +261,11 @@ watch(ROOT, { recursive: true }, (_e, name) => {
       broadcast({ type: "stale", files: needReload });
     };
     if (restart) void restartSite().then(tell);
-    else tell();
+    else void ensureBuild(ROOT).then(tell, e => { console.error(String(e)); tell(); });
   }, 150);
 });
 
-const server = createServer((req, res) => {
+const server = createServer(async (req, res) => {
   const url = decodeURIComponent((req.url ?? "/").split("?")[0]);
 
   if (url === "/__inspector/events") {
@@ -276,6 +278,10 @@ const server = createServer((req, res) => {
     return;
   }
   if (url.startsWith("/__inspector/")) return void handleInspector(req, res, () => res.writeHead(404).end());
+  try { await ensureBuild(ROOT); } catch (e) {
+    res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+    res.end(e instanceof Error ? e.message : String(e)); return;
+  }
   if (toStudio(req, res)) return; // a person opening a page of the site: the studio, on that page
 
   // A site with its own server: everything else goes to it
@@ -289,6 +295,7 @@ const server = createServer((req, res) => {
   // The site's own files
   const rel = fileFor(url);
   const file = resolve(ROOT, rel);
+  if (BUILD && (relative(resolve(ROOT, STATIC), file).startsWith("..") || !file.startsWith(resolve(ROOT, STATIC)))) return void res.writeHead(403).end();
   if (!file.startsWith(ROOT) || /[/\\]\.inspector([/\\]|$)/.test(file)) return void res.writeHead(403).end();
   if (!existsSync(file) || statSync(file).isDirectory()) return void res.writeHead(404, { "Content-Type": "text/plain" }).end("Not found");
   const type = TYPES[extname(file).toLowerCase()] ?? "application/octet-stream";

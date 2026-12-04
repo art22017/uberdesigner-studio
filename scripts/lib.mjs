@@ -8,14 +8,14 @@ import { homedir } from "node:os";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 // One rule for what a plain HTML site is, shared with the inspector's server (Node 23.6+ runs the .ts file as is)
-import { htmlEntry, siteServer, stackSupport } from "../runtime/server/adapters.ts";
+import { buildConfig, htmlEntry, siteServer, stackSupport } from "../runtime/server/adapters.ts";
 import { tokenKind } from "../runtime/server/reconcile.ts";
 import { markupOnly } from "../runtime/server/slices.ts";
 export { htmlEntry, siteServer };
 
 export function projectDir(arg) {
   const dir = resolve(arg ?? ".");
-  if (!existsSync(join(dir, "package.json")) && !htmlEntry(dir)) fail(`No package.json or .html page in ${dir}: pass the site's folder`);
+  if (!buildConfig(dir) && !existsSync(join(dir, "package.json")) && !htmlEntry(dir)) fail(`No package.json or .html page in ${dir}: pass the site's folder`);
   return dir;
 }
 
@@ -25,7 +25,7 @@ export function projectDir(arg) {
 export function requireSupported(dir) {
   const s = stackSupport(dir);
   if (s.ok) return s.adapter;
-  const line = `Not supported yet: ${s.why}. uberdesigner studio works on Vite + React sites and on sites with no build step (HTML pages with their CSS and scripts).`;
+  const line = `Not supported yet: ${s.why}. uberdesigner studio supports Vite + React, plain HTML, and custom static builds configured with inspector.build.json.`;
   if (process.env.DESIGN_MAP_FORCE === "1") {
     console.warn(`uberdesigner-studio: ${line}\n  DESIGN_MAP_FORCE=1 is set, so going on as if it were supported. Expect gaps.`);
     return null;
@@ -87,18 +87,22 @@ const SKIP = new Set(["node_modules", "dist", ".inspector", ".git", "inspector"]
 // site's own .html, .css, .js and .json files anywhere in it (the inspector's folder and packages left out)
 export function sourceFiles(dir) {
   const html = isHtmlSite(dir);
+  const build = buildConfig(dir);
   const out = [];
   const walk = (d) => {
     for (const name of readdirSync(d)) {
       if (SKIP.has(name) || name.startsWith(".")) continue;
+      const r = relative(dir, join(d, name)).replace(/\\/g, "/");
+      if (build?.exclude.some(x => r === x || r.startsWith(x + "/"))) continue;
       const abs = join(d, name);
       if (statSync(abs).isDirectory()) walk(abs);
       else if (!html || /\.(html?|css|m?js|json)$/.test(name)) out.push(relative(dir, abs).replace(/\\/g, "/"));
     }
   };
-  if (html) walk(dir);
+  if (build) build.sourceDirs.forEach(p => walk(join(dir, p)));
+  else if (html) walk(dir);
   else if (existsSync(join(dir, "src"))) walk(join(dir, "src"));
-  return out.filter((f) => f !== "inspector.map.json").sort();
+  return [...new Set(out)].filter((f) => f !== "inspector.map.json").sort();
 }
 
 // --- plain HTML

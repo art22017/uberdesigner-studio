@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { detectStack } from "../runtime/server/adapters.ts";
 // design-map step 4: apply a map to the project. No tokens spent.
 //   node apply.mjs <project> <map.json> [--dry-run] [--rename-old-tags]
 // 1. Tags each part's elements with data-dm="<id>", the inspector's own attribute: every target { file, find } names
@@ -329,7 +330,7 @@ for (const f of ["src/main.tsx", "src/main.ts", "src/main.jsx"]) {
   }
 }
 
-if (!htmlSite) {
+if (detectStack(dir).attach === "vite-plugin") {
   // Vite: the config loads the plugin from .inspector/tool/ only if it's there, so builds and fresh clones don't need it
   const viteConfig = ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"].find((f) => existsSync(join(dir, f)));
   if (!viteConfig) fail("no vite.config found");
@@ -385,4 +386,4 @@ if (!dry) {
   }
 }
 
-console.log(`uberdesigner-studio apply${dry ? " (dry run, nothing written)" : ""}:\n${done.map((d) => `  - ${d}`).join("\n")}${notes.length ? `\n${notes.map((n) => `  ! ${n}`).join("\n")}` : ""}\nNext: node verify.mjs ${dirArg ?? "."}\nStart: ${htmlSite ? "node .inspector/tool/server/serve.ts" : "pnpm dev"} (then open the address it prints: the site opens in the studio)`);
+console.log(`uberdesigner-studio apply${dry ? " (dry run, nothing written)" : ""}:\n${done.map((d) => `  - ${d}`).join("\n")}${notes.length ? `\n${notes.map((n) => `  ! ${n}`).join("\n")}` : ""}\nNext: node verify.mjs ${dirArg ?? "."}\nStart: ${detectStack(dir).start} (then open the address it prints: the site opens in the studio)`);

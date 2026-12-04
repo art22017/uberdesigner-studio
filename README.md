@@ -6,7 +6,7 @@ A local visual editor for supported websites, adapted from [uberdesigner studio]
 
 - Node.js 23.6 or newer and Git.
 - Codex CLI installed and signed in: `npm install -g @openai/codex`, then `codex login`. Verify with `codex --version` and `codex login status`.
-- A supported site: static HTML/CSS/JS or Vite + React + TypeScript. Next.js and other frameworks are not currently supported.
+- A supported site: static HTML/CSS/JS, Vite + React, or a custom static build configured with `inspector.build.json`. React JSX/Babel builds and other static builders can use the custom connector. Server-rendered frameworks still need a separate adapter.
 
 ## Install the skill
 
@@ -36,3 +36,7 @@ pnpm build:panel
 ```
 
 The project retains its upstream AGPL-3.0 license; see LICENSE and NOTICE.md.
+
+## Custom builds
+
+See SKILL.md for the `inspector.build.json` format. Configure the actual executable and arguments, served output directory, source directories, build inputs and exclusions. In-place Babel builds are supported: exclude generated bundles and watch only original sources. The preview waits for a successful rebuild and returns build errors rather than serving an old bundle. Every AI part change also runs this build check. This connector does not implement framework-specific server rendering or backend APIs.

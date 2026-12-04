@@ -1,7 +1,7 @@
 // The two system prompts: one for a change to a single part (find/replace edits as JSON), one for a whole-site change
 // (Claude Code working as an agent in the project).
 
-import { detectStack } from "./adapters.ts";
+import { buildConfig, detectStack } from "./adapters.ts";
 import { ROOT } from "./site.ts";
 
 export const PART_SYSTEM_BASE = `You change one part of a small Vite + React + TypeScript website.
@@ -30,6 +30,7 @@ Rules:
 // scripts' syntax checked
 export function partSystem(): string {
   const stack = detectStack(ROOT);
+  if (stack.check === "build") return PART_SYSTEM_BASE.replace("a small Vite + React + TypeScript website", "a website with a configured static build (possibly React JSX and Babel)").replace("- Keep TypeScript strict (no any). Your code must pass tsc --noEmit.", "- Edit the original source files, preserve their language and conventions. The configured build must pass. Never edit generated bundles. Do not start a development server.");
   if (stack.check === "tsc") return PART_SYSTEM_BASE;
   return PART_SYSTEM_BASE.replace("a small Vite + React + TypeScript website", `a small website with no build step (${stack.label}: HTML pages with their CSS and scripts, no React, no TypeScript)`)
     .replace("- Keep TypeScript strict (no any). Your code must pass tsc --noEmit.", "- Plain JavaScript in the page's scripts: every script you touch must still parse.");
@@ -41,3 +42,9 @@ Never edit src/inspector/, vite.config.ts or vite.inspector.ts: that's the tool 
 The page's parts are tagged data-dm="<id>" and listed in inspector.map.json, which the tool shows as layers. Keep every tag you don't remove. When you add something a designer would pick on its own (a section, a block, a button, an image, a text), tag its element data-dm="<new-id>" and add it to the map's "parts": {"id", "label", "group" (its parent's group), "parent" (the id of the part it sits in), "kind" (section, frame, text, image, video, button, icon, scene or list), "tokens" (design tokens its own CSS uses, from the map's "tokens"), "prompt": [{"where": "Added in the inspector", "text": "<what it is>"}], "files" and "edit" (its component and style files), "added": true}, placed after its parent's other parts. When you remove a tagged element, set "removed": true on its part (keep the entry, so an undo brings it back). When you add a design token to the tokens file, describe it in the map's "tokens": {"kind" (color, size, ms, em, number or text), "role" (what it's for), "label" (2–4 words a designer would call it)}. A custom cursor (an element that follows the pointer) also gets "hideWhileInspecting": true. Change nothing else in the map: the inspector keeps each layer's token list in step with its CSS itself.
 If the project has a package.json, you may add npm packages with \`pnpm add <name>\` when the change needs one. If it has a tsconfig.json, run \`pnpm exec tsc --noEmit -p .\` before finishing and fix any errors. A site with no build step (plain HTML) takes no packages: load a library from a CDN <script> only if it's truly needed, and check edited scripts with \`node --check\`.
 Keep changes focused on the request and read only the files you need. Finish with two or three plain sentences: what changed, and anything the owner should look at.`;
+
+export function projectSystem(): string {
+  const config = buildConfig(ROOT);
+  if (!config) return PROJECT_SYSTEM;
+  return PROJECT_SYSTEM.replace("The site is Vite + React + TypeScript (strict, no any). The Vite dev server is already running with hot reload: never start, stop or build a server; your edits show up live.", `The site uses a custom static build: ${JSON.stringify(config)}. Edit original sources, never generated bundles or vendor files. Preserve the existing language (JSX may be JavaScript, not TypeScript). The studio runs the configured build and serves its output; do not start a development server. Do not edit inspector.build.json unless the user specifically asks to change build settings.`);
+}

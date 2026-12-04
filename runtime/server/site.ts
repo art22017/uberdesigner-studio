@@ -5,7 +5,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, normalize, relative, resolve } from "node:path";
-import { detectStack } from "./adapters.ts";
+import { buildConfig, detectStack } from "./adapters.ts";
 
 // The site's folder. This file lives in <site>/.inspector/tool/server/, so the site is three folders up; useRoot()
 // can point it elsewhere.
@@ -34,6 +34,9 @@ export function editableFiles(): string[] {
     for (const name of readdirSync(d)) {
       if (["node_modules", "dist", ".inspector", ".git"].includes(name) || name.startsWith(".")) continue;
       const abs = join(d, name);
+      const config = buildConfig(ROOT);
+      const sub = relative(ROOT, abs).replace(/\\/g, "/");
+      if (config?.exclude.some(x => sub === x || sub.startsWith(x + "/"))) continue;
       if (statSync(abs).isDirectory()) walk(abs);
       else {
         const r = relative(ROOT, abs).replace(/\\/g, "/");

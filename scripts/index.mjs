@@ -12,6 +12,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildConfig } from "../runtime/server/adapters.ts";
 import { cssOf, fail, htmlEntry, htmlTags, isHtmlSite, siteServer, loadTypeScript, projectDir, read, requireSupported, rootBlocks, scriptText, sourceFiles, tokenKind, tokenSets, workDir } from "./lib.mjs";
 
 const args = process.argv.slice(2);
@@ -30,10 +31,10 @@ const isMarkup = (f) => /\.html?$/.test(f);
 const codeOf = (f) => (isMarkup(f) ? scriptText(read(dir, f)) : read(dir, f));
 const clip = (s, n = 70) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
-const pkg = html ? { name: basename(dir) } : JSON.parse(read(dir, "package.json"));
+const pkg = html || !existsSync(join(dir, "package.json")) ? { name: basename(dir) } : JSON.parse(read(dir, "package.json"));
 const index = {
   project: pkg.name,
-  kind: html
+  kind: buildConfig(dir) ? "custom static build (inspector.build.json)" : html
     ? `html (no build step${server ? `; its own server, ${server.label}, runs behind .inspector/tool/server/serve.ts` : ": served by .inspector/tool/server/serve.ts"}; first page ${entry})`
     : "vite + react",
   stack: Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).sort(),
